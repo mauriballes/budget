@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -16,7 +17,14 @@ import (
 	"github.com/mauriballes/budget/internal/ledger"
 )
 
+var errJevDown = errors.New("jev down")
+
 func setup(t *testing.T) *httptest.Server {
+	t.Helper()
+	return setupClassifier(t, jev.Fake{Choice: "Groceries (BOB)"})
+}
+
+func setupClassifier(t *testing.T, c jev.Classifier) *httptest.Server {
 	t.Helper()
 	dir := t.TempDir()
 	conn, err := db.Open(dir)
@@ -27,11 +35,46 @@ func setup(t *testing.T) *httptest.Server {
 	srv := &Server{
 		Auth:       &auth.Store{DB: conn, AdminEmail: "admin@example.com"},
 		Ledger:     &ledger.Store{DB: conn},
-		Classifier: jev.Fake{Choice: "Groceries (BOB)"},
+		Classifier: c,
 	}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return ts
+}
+
+func loginAdmin(t *testing.T, ts *httptest.Server) *client {
+	t.Helper()
+	c := newClient(t, ts.URL)
+	var u map[string]any
+	if st := c.json("POST", "/v1/auth/register", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u); st != 201 {
+		t.Fatalf("register admin %d", st)
+	}
+	if st := c.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u); st != 200 {
+		t.Fatalf("login admin %d", st)
+	}
+	return c
+}
+
+func rtaOf(plan map[string]any, cur string) int64 {
+	for _, raw := range plan["ready_to_assign"].([]any) {
+		b := raw.(map[string]any)
+		if b["currency"] == cur {
+			return int64(b["amount"].(float64))
+		}
+	}
+	return 0
+}
+
+func catAvail(plan map[string]any, name string) int64 {
+	for _, g := range plan["groups"].([]any) {
+		for _, raw := range g.(map[string]any)["categories"].([]any) {
+			cat := raw.(map[string]any)
+			if cat["name"] == name {
+				return int64(cat["available"].(float64))
+			}
+		}
+	}
+	return 0
 }
 
 type client struct {
@@ -270,6 +313,11 @@ func TestSameCurrencyTransferAndCrossCurrencyRejected(t *testing.T) {
 	if byName["BOB"] != 3500 || byName["Save"] != 1500 {
 		t.Fatalf("balances %+v", byName)
 	}
+	var plan map[string]any
+	c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+	if rtaOf(plan, "BOB") != 5000 || rtaOf(plan, "USD") != 1000 {
+		t.Fatalf("transfer moved RTA BOB=%d USD=%d", rtaOf(plan, "BOB"), rtaOf(plan, "USD"))
+	}
 }
 
 func TestAgentTokenCannotTouchOtherUser(t *testing.T) {
@@ -295,6 +343,287 @@ func TestAgentTokenCannotTouchOtherUser(t *testing.T) {
 	st := admin.json("POST", "/v1/notes", map[string]any{"text": "x 10 bs", "account_id": acct["id"]}, map[string]string{"Authorization": "Bearer " + token}, &u)
 	if st != 404 && st != 400 {
 		t.Fatalf("other token used admin account: %d %+v", st, u)
+	}
+}
+
+func TestCookieCannotPostNotes(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var u map[string]any
+	if st := c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 50 bs"}, nil, &u); st != 401 {
+		t.Fatalf("session cookie on notes got %d %+v", st, u)
+	}
+	var tok map[string]any
+	if st := c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok); st != 201 {
+		t.Fatalf("token %d", st)
+	}
+	if st := c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 50 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &u); st != 201 {
+		t.Fatalf("bearer notes %d %+v", st, u)
+	}
+}
+
+func TestNonAdminForbiddenOnAdminRoutes(t *testing.T) {
+	ts := setup(t)
+	admin := loginAdmin(t, ts)
+	other := newClient(t, ts.URL)
+	var u map[string]any
+	if st := other.json("POST", "/v1/auth/register", map[string]string{"email": "o@example.com", "password": "password1"}, nil, &u); st != 201 {
+		t.Fatalf("register %d", st)
+	}
+	oid := int64(u["id"].(float64))
+	if st := admin.json("POST", "/v1/admin/users/"+itoa(oid)+"/approve", map[string]any{}, nil, &u); st != 200 {
+		t.Fatalf("approve %d", st)
+	}
+	if st := other.json("POST", "/v1/auth/login", map[string]string{"email": "o@example.com", "password": "password1"}, nil, &u); st != 200 {
+		t.Fatalf("login %d", st)
+	}
+	if st := other.json("GET", "/v1/admin/users", nil, nil, &u); st != 403 {
+		t.Fatalf("list users %d %+v", st, u)
+	}
+	if st := other.json("POST", "/v1/admin/users/"+itoa(oid)+"/approve", map[string]any{}, nil, &u); st != 403 {
+		t.Fatalf("approve as non-admin %d %+v", st, u)
+	}
+}
+
+func TestRejectBlocksLogin(t *testing.T) {
+	ts := setup(t)
+	admin := loginAdmin(t, ts)
+	other := newClient(t, ts.URL)
+	var u map[string]any
+	if st := other.json("POST", "/v1/auth/register", map[string]string{"email": "r@example.com", "password": "password1"}, nil, &u); st != 201 {
+		t.Fatalf("register %d", st)
+	}
+	oid := int64(u["id"].(float64))
+	if st := admin.json("POST", "/v1/admin/users/"+itoa(oid)+"/reject", map[string]any{}, nil, &u); st != 200 {
+		t.Fatalf("reject %d", st)
+	}
+	if st := other.json("POST", "/v1/auth/login", map[string]string{"email": "r@example.com", "password": "password1"}, nil, &u); st != 403 {
+		t.Fatalf("rejected login %d %+v", st, u)
+	}
+}
+
+func TestDualCurrencyPlanAndTypedOutflow(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var bob, usd, group, groc, amaz, plan, txn map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "BOB", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &bob)
+	c.json("POST", "/v1/accounts", map[string]any{"name": "USD", "type": "checking", "currency": "USD", "starting_balance": 5000, "date": "2026-11-01"}, nil, &usd)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	gid := int64(group["id"].(float64))
+	c.json("POST", "/v1/categories", map[string]any{"group_id": gid, "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": gid, "name": "Amazon", "currency": "USD"}, nil, &amaz)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": groc["id"], "month": "2026-11", "amount": 4000}, nil, &plan)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": amaz["id"], "month": "2026-11", "amount": 2000}, nil, &plan)
+	if st := c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan); st != 200 {
+		t.Fatalf("plan %d", st)
+	}
+	if rtaOf(plan, "BOB") != 6000 || rtaOf(plan, "USD") != 3000 {
+		t.Fatalf("RTA BOB=%d USD=%d", rtaOf(plan, "BOB"), rtaOf(plan, "USD"))
+	}
+	if st := c.json("POST", "/v1/transactions", map[string]any{
+		"account_id": bob["id"], "category_id": groc["id"], "amount": -1000, "date": "2026-11-10",
+	}, nil, &txn); st != 201 {
+		t.Fatalf("txn %d %+v", st, txn)
+	}
+	c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+	if catAvail(plan, "Groceries") != 3000 {
+		t.Fatalf("groceries available %d", catAvail(plan, "Groceries"))
+	}
+	if catAvail(plan, "Amazon") != 2000 {
+		t.Fatalf("amazon available %d want 2000", catAvail(plan, "Amazon"))
+	}
+	if rtaOf(plan, "BOB") != 6000 || rtaOf(plan, "USD") != 3000 {
+		t.Fatalf("RTA after spend BOB=%d USD=%d", rtaOf(plan, "BOB"), rtaOf(plan, "USD"))
+	}
+}
+
+func TestConfirmWithoutCoverOverspends(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var acct, group, groc, dining, tok, draft, conf, plan map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Checking", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	gid := int64(group["id"].(float64))
+	c.json("POST", "/v1/categories", map[string]any{"group_id": gid, "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": gid, "name": "Dining", "currency": "BOB"}, nil, &dining)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": groc["id"], "month": "2026-11", "amount": 4000}, nil, &plan)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	if st := c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 50 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft); st != 201 {
+		t.Fatalf("note %d %+v", st, draft)
+	}
+	if st := c.json("POST", "/v1/drafts/"+itoa(int64(draft["id"].(float64)))+"/confirm", map[string]any{
+		"account_id": acct["id"], "category_id": groc["id"], "amount": 5000, "date": "2026-11-10",
+	}, nil, &conf); st != 200 {
+		t.Fatalf("confirm %d %+v", st, conf)
+	}
+	if conf["overspent"] != true {
+		t.Fatalf("want overspent: %+v", conf)
+	}
+	if int64(conf["available"].(float64)) != -1000 {
+		t.Fatalf("available %v want -1000", conf["available"])
+	}
+	c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+	if catAvail(plan, "Groceries") != -1000 {
+		t.Fatalf("groceries %d", catAvail(plan, "Groceries"))
+	}
+	if catAvail(plan, "Dining") != 0 {
+		t.Fatalf("dining should be untouched %d", catAvail(plan, "Dining"))
+	}
+}
+
+func TestDismissDraftPostsNothing(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var acct, tok, draft, plan map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Checking", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	if st := c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 50 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft); st != 201 {
+		t.Fatalf("note %d %+v", st, draft)
+	}
+	id := itoa(int64(draft["id"].(float64)))
+	if st := c.json("DELETE", "/v1/drafts/"+id, nil, nil, nil); st != 204 && st != 200 {
+		t.Fatalf("delete %d", st)
+	}
+	var drafts []any
+	c.json("GET", "/v1/drafts", nil, nil, &drafts)
+	if len(drafts) != 0 {
+		t.Fatalf("drafts leftover %+v", drafts)
+	}
+	var txns []any
+	c.json("GET", "/v1/accounts/"+itoa(int64(acct["id"].(float64)))+"/transactions", nil, nil, &txns)
+	if len(txns) != 1 {
+		t.Fatalf("want only starting balance, got %d %+v", len(txns), txns)
+	}
+	c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+	if rtaOf(plan, "BOB") != 10000 {
+		t.Fatalf("RTA %d", rtaOf(plan, "BOB"))
+	}
+}
+
+func TestJevDownDraftLands(t *testing.T) {
+	ts := setupClassifier(t, jev.Fake{Err: errJevDown})
+	c := loginAdmin(t, ts)
+	var group, groc, tok, draft map[string]any
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	if st := c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 50 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft); st != 201 {
+		t.Fatalf("note %d %+v", st, draft)
+	}
+	if draft["suggested_category_id"] != nil {
+		t.Fatalf("want null suggestion: %+v", draft)
+	}
+	if draft["parse_error"] != nil {
+		t.Fatalf("parse_error %+v", draft["parse_error"])
+	}
+}
+
+func TestParseErrorDraft(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var acct, tok, draft map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Checking", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	if st := c.json("POST", "/v1/notes", map[string]string{"text": "no amount here bob"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft); st != 201 {
+		t.Fatalf("note %d %+v", st, draft)
+	}
+	if draft["parse_error"] == nil || draft["amount"] != nil {
+		t.Fatalf("want parse_error and null amount: %+v", draft)
+	}
+	var txns []any
+	c.json("GET", "/v1/accounts/"+itoa(int64(acct["id"].(float64)))+"/transactions", nil, nil, &txns)
+	if len(txns) != 1 {
+		t.Fatalf("silently posted: %+v", txns)
+	}
+}
+
+func TestReconcileAdjustsRTANotCategories(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var acct, group, groc, plan, out map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Checking", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": groc["id"], "month": "2026-11", "amount": 4000}, nil, &plan)
+	if st := c.json("POST", "/v1/accounts/"+itoa(int64(acct["id"].(float64)))+"/reconcile", map[string]any{"balance": 8000, "date": "2026-11-02"}, nil, &out); st != 200 {
+		t.Fatalf("reconcile %d %+v", st, out)
+	}
+	if int64(out["balance"].(float64)) != 8000 {
+		t.Fatalf("balance %v", out["balance"])
+	}
+	c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+	if rtaOf(plan, "BOB") != 4000 {
+		t.Fatalf("RTA after reconcile %d want 4000", rtaOf(plan, "BOB"))
+	}
+	if catAvail(plan, "Groceries") != 4000 {
+		t.Fatalf("groceries available %d want 4000", catAvail(plan, "Groceries"))
+	}
+}
+
+func TestLeftoverRollsToNextMonth(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var acct, group, groc, plan map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Checking", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": groc["id"], "month": "2026-11", "amount": 4000}, nil, &plan)
+	c.json("GET", "/v1/plan?month=2026-12", nil, nil, &plan)
+	if catAvail(plan, "Groceries") != 4000 {
+		t.Fatalf("December available %d want 4000", catAvail(plan, "Groceries"))
+	}
+}
+
+func TestIsolationHidesDrafts(t *testing.T) {
+	ts := setup(t)
+	admin := loginAdmin(t, ts)
+	other := newClient(t, ts.URL)
+	var u, tok, draft map[string]any
+	admin.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	admin.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 50 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft)
+	if st := other.json("POST", "/v1/auth/register", map[string]string{"email": "o@example.com", "password": "password1"}, nil, &u); st != 201 {
+		t.Fatalf("register %d", st)
+	}
+	oid := int64(u["id"].(float64))
+	admin.json("POST", "/v1/admin/users/"+itoa(oid)+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "o@example.com", "password": "password1"}, nil, &u)
+	var drafts []any
+	if st := other.json("GET", "/v1/drafts", nil, nil, &drafts); st != 200 {
+		t.Fatalf("drafts %d", st)
+	}
+	if len(drafts) != 0 {
+		t.Fatalf("other saw admin drafts %+v", drafts)
+	}
+	var conf map[string]any
+	if st := other.json("POST", "/v1/drafts/"+itoa(int64(draft["id"].(float64)))+"/confirm", map[string]any{
+		"account_id": 1, "category_id": 1, "amount": 5000, "date": "2026-11-10",
+	}, nil, &conf); st != 404 {
+		t.Fatalf("confirm other draft %d %+v", st, conf)
+	}
+}
+
+func TestConfirmTwiceConflicts(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var acct, group, groc, tok, draft, conf map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Checking", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": groc["id"], "month": "2026-11", "amount": 4000}, nil, &conf)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 40 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft)
+	body := map[string]any{"account_id": acct["id"], "category_id": groc["id"], "amount": 4000, "date": "2026-11-10"}
+	path := "/v1/drafts/" + itoa(int64(draft["id"].(float64))) + "/confirm"
+	if st := c.json("POST", path, body, nil, &conf); st != 200 {
+		t.Fatalf("first confirm %d %+v", st, conf)
+	}
+	if st := c.json("POST", path, body, nil, &conf); st != 409 {
+		t.Fatalf("second confirm %d %+v", st, conf)
+	}
+	var txns []any
+	c.json("GET", "/v1/accounts/"+itoa(int64(acct["id"].(float64)))+"/transactions", nil, nil, &txns)
+	if len(txns) != 2 {
+		t.Fatalf("want starting + one outflow, got %d %+v", len(txns), txns)
 	}
 }
 
