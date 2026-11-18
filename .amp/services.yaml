@@ -1,0 +1,16 @@
+services:
+  api:
+    command: go run ./cmd/app
+    port: 8080
+    health: /healthz
+    env:
+      DATA_DIR: ./data
+      ADMIN_EMAIL: admin@example.com
+      SESSION_SECRET: dev
+  web:
+    command: npm run dev -- --host 0.0.0.0 --port "$PORT" --strictPort
+    cwd: web
+    port: 5173
+    portal:
+      title: Budget (dev)
+      description: Register as admin@example.com to get an approved admin account.

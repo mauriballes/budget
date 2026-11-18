@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb: Go at the go.mod version, Go modules, web deps.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+step() { echo "==> $1"; SECONDS=0; }
+done_step() { echo "    done in ${SECONDS}s"; }
+
+go_version="$(awk '/^go /{print $2; exit}' go.mod)"
+
+step "Go ${go_version}"
+if ! /usr/local/go/bin/go version 2>/dev/null | grep -q "go${go_version} "; then
+  curl -fsSL "https://go.dev/dl/go${go_version}.linux-amd64.tar.gz" -o /tmp/go.tgz
+  sudo rm -rf /usr/local/go
+  sudo tar -C /usr/local -xzf /tmp/go.tgz
+  rm -f /tmp/go.tgz
+fi
+marker="# budget: Go toolchain"
+if ! grep -Fqx "$marker" "$HOME/.bash_profile" 2>/dev/null; then
+  printf '\n%s\nexport PATH="/usr/local/go/bin:$HOME/go/bin:$PATH"\n' "$marker" >> "$HOME/.bash_profile"
+fi
+export PATH="/usr/local/go/bin:$HOME/go/bin:$PATH"
+done_step
+
+step "go mod download"
+go mod download
+done_step
+
+step "npm ci (web)"
+if [ ! -d web/node_modules ] || [ web/package-lock.json -nt web/node_modules/.package-lock.json ]; then
+  (cd web && npm ci --no-audit --no-fund)
+fi
+done_step
