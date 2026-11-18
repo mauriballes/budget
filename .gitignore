@@ -8,3 +8,5 @@ web/dist/
 .DS_Store
 /tmp/
 .amp/portals/
+web/test-results/
+web/playwright-report/

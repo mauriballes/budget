@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import { ADMIN, uniqueEmail } from './helpers';
+
+// Journey 1: register → pending → admin approves → sign in; rejected users stay out.
+
+async function register(page: import('@playwright/test').Page, email: string) {
+	await page.goto('/login');
+	await page.getByRole('tab', { name: 'Register' }).click();
+	await page.getByLabel('Email').fill(email);
+	await page.getByLabel('Password').fill('password-123');
+	await page.getByRole('button', { name: 'Register' }).click();
+	await expect(page.getByRole('status')).toHaveText('Registered. Wait for admin approval.');
+}
+
+async function signIn(page: import('@playwright/test').Page, email: string, password = 'password-123') {
+	await page.goto('/login');
+	await page.getByLabel('Email').fill(email);
+	await page.getByLabel('Password').fill(password);
+	await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+async function adminActs(browser: import('@playwright/test').Browser, email: string, action: 'Approve' | 'Reject') {
+	const ctx = await browser.newContext();
+	const page = await ctx.newPage();
+	const res = await page.request.post('/v1/auth/register', { data: ADMIN });
+	expect([201, 409]).toContain(res.status());
+	await signIn(page, ADMIN.email, ADMIN.password);
+	await page.getByRole('link', { name: 'Admin' }).click();
+	const row = page.getByRole('row', { name: email });
+	await row.getByRole('button', { name: action }).click();
+	await expect(row).toContainText(action === 'Approve' ? 'active' : 'rejected');
+	await ctx.close();
+}
+
+test('a new user waits for approval, then signs in', async ({ page, browser }) => {
+	const email = uniqueEmail('pending');
+	await register(page, email);
+
+	await signIn(page, email);
+	await expect(page.getByRole('alert')).toHaveText('pending approval');
+
+	await adminActs(browser, email, 'Approve');
+
+	await signIn(page, email);
+	await expect(page).toHaveURL('/');
+	await expect(page.getByRole('status', { name: 'Ready to Assign BOB' })).toContainText('0.00 BOB');
+});
+
+test('a rejected user cannot sign in', async ({ page, browser }) => {
+	const email = uniqueEmail('rejected');
+	await register(page, email);
+	await adminActs(browser, email, 'Reject');
+
+	await signIn(page, email);
+	await expect(page.getByRole('alert')).toHaveText('rejected');
+	await expect(page).toHaveURL(/\/login$/);
+});
+
+test('signed-out visits land on the login page', async ({ page }) => {
+	await page.goto('/inbox');
+	await expect(page).toHaveURL(/\/login$/);
+});
