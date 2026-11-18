@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/mauriballes/budget/internal/money"
 )
@@ -146,4 +147,47 @@ func (s *Store) Cover(userID, fromID, toID int64, month string, amount int64) er
 		return err
 	}
 	return tx.Commit()
+}
+
+// RenameGroup changes a group's name.
+func (s *Store) RenameGroup(userID, groupID int64, name string) (*Group, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, fmt.Errorf("name is required")
+	}
+	res, err := s.DB.Exec(`UPDATE category_groups SET name = ? WHERE id = ? AND user_id = ?`, name, groupID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, ErrNotFound
+	}
+	return &Group{ID: groupID, Name: name, Categories: []Category{}}, nil
+}
+
+// UpdateCategory renames a category and moves it to another of the user's groups.
+// Its currency never changes: its money and transactions stay in that currency.
+func (s *Store) UpdateCategory(userID, categoryID, groupID int64, name string) (*Category, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, fmt.Errorf("name is required")
+	}
+	c, err := s.GetCategory(userID, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	var gid int64
+	if err := s.DB.QueryRow(`SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, groupID, userID).Scan(&gid); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if _, err := s.DB.Exec(
+		`UPDATE categories SET name = ?, group_id = ? WHERE id = ? AND user_id = ?`, name, groupID, categoryID, userID,
+	); err != nil {
+		return nil, err
+	}
+	c.Name, c.GroupID = name, groupID
+	return c, nil
 }

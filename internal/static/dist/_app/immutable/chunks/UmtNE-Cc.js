@@ -1,0 +1,1 @@
+import{i as e,n as t}from"./CoD4xlb9.js";var n=()=>t(`/v1/me`),r=(t,n)=>e(`/v1/auth/login`,{email:t,password:n}),i=(t,n)=>e(`/v1/auth/register`,{email:t,password:n}),a=()=>e(`/v1/auth/logout`),o=(t,n)=>e(`/v1/me/password`,{current_password:t,new_password:n});export{i as a,n as i,r as n,a as r,o as t};

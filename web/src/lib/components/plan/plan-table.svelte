@@ -2,10 +2,14 @@
 	import type { Group } from '#lib/api/types.js';
 	import AvailableBadge from '#lib/components/available-badge.svelte';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formatMoney } from '#lib/money.js';
+	import { formatMoney, monthLabel, shiftMonth } from '#lib/money.js';
+	import { budget } from '#lib/state/budget.svelte.js';
 	import AssignCell from './assign-cell.svelte';
 
 	let { groups }: { groups: Group[] } = $props();
+
+	// Available = carried over from earlier months + this month's Assigned + Activity.
+	const previous = $derived(monthLabel(shiftMonth(budget.month, -1)).split(' ')[0]);
 </script>
 
 <div class="overflow-x-auto rounded-md border">
@@ -32,6 +36,12 @@
 							<div class="text-muted-foreground text-xs tabular-nums sm:hidden">
 								Assigned {formatMoney(c.assigned)} · Activity {formatMoney(c.activity)}
 							</div>
+							{@const carried = c.available - c.assigned - c.activity}
+							{#if carried !== 0}
+								<div class="text-muted-foreground text-xs tabular-nums">
+									{carried > 0 ? 'Carried' : 'Overspent'} from {previous} and earlier: {formatMoney(carried)}
+								</div>
+							{/if}
 						</Table.Cell>
 						<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.assigned)}</Table.Cell>
 						<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.activity)}</Table.Cell>

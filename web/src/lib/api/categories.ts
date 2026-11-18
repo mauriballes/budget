@@ -1,10 +1,14 @@
-import { get, post } from './client';
+import { get, patch, post } from './client';
 import type { Category, Currency, Group } from './types';
 
 export const listCategories = () => get<Category[]>('/v1/categories');
 export const createGroup = (name: string) => post<Group>('/v1/category-groups', { name });
 export const createCategory = (group_id: number, name: string, currency: Currency) =>
 	post<Category>('/v1/categories', { group_id, name, currency });
+export const renameGroup = (id: number, name: string) => patch<Group>(`/v1/category-groups/${id}`, { name });
+/** Renames and/or moves a category to another group. Its currency never changes. */
+export const updateCategory = (id: number, group_id: number, name: string) =>
+	patch<Category>(`/v1/categories/${id}`, { group_id, name });
 
 /** Moves amount from that currency's Ready to Assign into the category (negative takes it back). */
 export const assign = (category_id: number, month: string, amount: number) =>

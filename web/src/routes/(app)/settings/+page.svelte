@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CategoryForms from '#lib/components/settings/category-forms.svelte';
+	import CategoryList from '#lib/components/settings/category-list.svelte';
 	import PasswordForm from '#lib/components/settings/password-form.svelte';
 	import TokenManager from '#lib/components/settings/token-manager.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -15,7 +16,7 @@
 			<Card.Title>Categories</Card.Title>
 			<Card.Description>A category only takes money in its own currency.</Card.Description>
 		</Card.Header>
-		<Card.Content><CategoryForms /></Card.Content>
+		<Card.Content class="flex flex-col gap-6"><CategoryList /><CategoryForms /></Card.Content>
 	</Card.Root>
 
 	<Card.Root>

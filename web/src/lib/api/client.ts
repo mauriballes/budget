@@ -10,7 +10,7 @@ export class ApiError extends Error {
 	}
 }
 
-type Options = { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown };
+type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown };
 
 export async function request<T>(path: string, { method = 'GET', body }: Options = {}): Promise<T> {
 	const res = await fetch(path, {
@@ -37,4 +37,5 @@ export async function request<T>(path: string, { method = 'GET', body }: Options
 
 export const get = <T>(path: string) => request<T>(path);
 export const post = <T>(path: string, body: unknown = {}) => request<T>(path, { method: 'POST', body });
+export const patch = <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body });
 export const del = (path: string) => request<null>(path, { method: 'DELETE' });

@@ -50,4 +50,21 @@ test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }
 	await expect(available(page, 'Streaming')).toHaveText('15.99');
 	await expect(rtaUsd).toContainText('184.01 USD');
 	await expect(rtaBob).toContainText('600.00 BOB');
+
+	// Next month: the balance carries over and says where it came from.
+	await page.getByRole('button', { name: 'Next month' }).click();
+	await expect(available(page, 'Groceries')).toHaveText('400.00');
+	await expect(page.getByRole('row', { name: 'Groceries' })).toContainText(/Carried from \w+ and earlier: 400.00/);
+
+	// Settings lists categories; renaming keeps the money and the currency.
+	await page.goto('/settings');
+	const list = page.getByRole('list', { name: 'Categories by group' });
+	await expect(list.getByRole('listitem', { name: 'Monthly' })).toContainText(/Groceries\s*BOB/);
+	await list.getByRole('button', { name: 'Edit Streaming' }).click();
+	await expect(list.getByText('Currency stays USD.')).toBeVisible();
+	await page.getByLabel('Category name', { exact: true }).first().fill('Video');
+	await list.getByRole('button', { name: 'Save' }).click();
+	await expect(list).toContainText(/Video\s*USD/);
+	await page.goto('/');
+	await expect(available(page, 'Video')).toHaveText('15.99');
 });

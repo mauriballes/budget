@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import Menu from '@lucide/svelte/icons/menu';
 	import { onMount } from 'svelte';
 	import AppNav from '#lib/components/shell/app-nav.svelte';
+	import TabBar from '#lib/components/shell/tab-bar.svelte';
 	import MonthHeader from '#lib/components/shell/month-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
@@ -44,24 +44,13 @@
 							<AppNav onnavigate={() => (menuOpen = false)} />
 						</Sheet.Content>
 					</Sheet.Root>
-					<!-- Phones: keep the daily inbox one tap away, with its draft count. -->
-					<a
-						href="/inbox"
-						aria-label="Inbox, {budget.drafts.length} {budget.drafts.length === 1 ? 'draft' : 'drafts'}"
-						class="hover:bg-muted relative inline-flex size-9 items-center justify-center rounded-md md:hidden"
-					>
-						<InboxIcon class="size-5" />
-						{#if budget.drafts.length}
-							<span class="bg-primary text-primary-foreground absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold">
-								{budget.drafts.length}
-							</span>
-						{/if}
-					</a>
 				{/snippet}
 			</MonthHeader>
-			<main class="mx-auto w-full max-w-5xl flex-1 p-4">
+			<!-- pb-20 keeps content clear of the phone tab bar. -->
+			<main class="mx-auto w-full max-w-5xl flex-1 p-4 pb-20 md:pb-4">
 				{@render children()}
 			</main>
+			<TabBar />
 		</div>
 	</div>
 {/if}

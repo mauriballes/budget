@@ -22,7 +22,10 @@ test('confirm a note that overspends, then cover it @phone', async ({ page }) =>
 	});
 	expect(res.status()).toBe(201);
 
-	await page.goto('/inbox');
+	// The visible Inbox link (phone tab bar or desktop sidebar) carries the draft count.
+	await page.goto('/');
+	await page.getByRole('link', { name: /^Inbox\b.*1 draft/ }).click();
+	await expect(page).toHaveURL(/\/inbox$/);
 	await page.getByRole('link', { name: /groceries hipermaxi 50 bs/ }).click();
 
 	// The stub picked Groceries; 30.00 available - 50.00 spend = -20.00.

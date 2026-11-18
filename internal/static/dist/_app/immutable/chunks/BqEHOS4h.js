@@ -1,1 +1,0 @@
-import{r as e}from"./ClpQ0u2f.js";var t=t=>e(`/v1/category-groups`,{name:t}),n=(t,n,r)=>e(`/v1/categories`,{group_id:t,name:n,currency:r}),r=(t,n,r)=>e(`/v1/assign`,{category_id:t,month:n,amount:r}),i=(t,n,r,i)=>e(`/v1/cover`,{from_category_id:t,to_category_id:n,month:r,amount:i});export{t as i,i as n,n as r,r as t};

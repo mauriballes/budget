@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -702,6 +703,83 @@ func TestCoverEndpoint(t *testing.T) {
 	}
 	if g, d := avail(); g != 0 || d != 1500 {
 		t.Fatalf("after cover groceries=%d dining=%d, want 0 and 1500", g, d)
+	}
+}
+
+func TestRenameAndMoveCategory(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var acct, needs, fun, groc, out map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "BOB", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &needs)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Fun"}, nil, &fun)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": needs["id"], "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": groc["id"], "month": "2026-11", "amount": 3000}, nil, &out)
+	c.json("POST", "/v1/transactions", map[string]any{"account_id": acct["id"], "category_id": groc["id"], "amount": -1200, "date": "2026-11-10"}, nil, &out)
+	path := "/v1/categories/" + itoa(int64(groc["id"].(float64)))
+
+	other := newClient(t, ts.URL)
+	var u, og map[string]any
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	c.json("POST", "/v1/admin/users/"+itoa(int64(u["id"].(float64)))+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	other.json("POST", "/v1/category-groups", map[string]string{"name": "Theirs"}, nil, &og)
+
+	// state returns the category's name, group and currency as the owner sees them.
+	state := func() string {
+		var cats []map[string]any
+		c.json("GET", "/v1/categories", nil, nil, &cats)
+		cat := cats[0]
+		return fmt.Sprintf("%v/%v/%v", cat["name"], cat["group_id"], cat["currency"])
+	}
+	before := state()
+	rejected := []struct {
+		name   string
+		by     *client
+		path   string
+		body   map[string]any
+		status int
+	}{
+		{"empty name", c, path, map[string]any{"group_id": fun["id"], "name": "  "}, 400},
+		{"into another user's group", c, path, map[string]any{"group_id": og["id"], "name": "Food"}, 404},
+		{"other user edits my category", other, path, map[string]any{"group_id": og["id"], "name": "Mine"}, 404},
+		{"other user renames my group", other, "/v1/category-groups/" + itoa(int64(needs["id"].(float64))), map[string]any{"name": "Mine"}, 404},
+		{"empty group name", c, "/v1/category-groups/" + itoa(int64(needs["id"].(float64))), map[string]any{"name": ""}, 400},
+	}
+	for _, tc := range rejected {
+		if st := tc.by.json("PATCH", tc.path, tc.body, nil, &out); st != tc.status {
+			t.Fatalf("%s: status %d want %d (%+v)", tc.name, st, tc.status, out)
+		}
+		if got := state(); got != before {
+			t.Fatalf("%s changed the category: %s, was %s", tc.name, got, before)
+		}
+	}
+	var groups []map[string]any
+	var plan map[string]any
+	c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+	if plan["groups"].([]any)[0].(map[string]any)["name"] != "Needs" {
+		t.Fatalf("group renamed by a rejected request: %+v", plan["groups"])
+	}
+
+	// Rename and move: currency and money stay with the category.
+	if st := c.json("PATCH", path, map[string]any{"group_id": fun["id"], "name": "Food"}, nil, &out); st != 200 {
+		t.Fatalf("update %d %+v", st, out)
+	}
+	if got, want := state(), fmt.Sprintf("Food/%v/BOB", fun["id"]); got != want {
+		t.Fatalf("after update %s want %s", got, want)
+	}
+	if st := c.json("PATCH", "/v1/category-groups/"+itoa(int64(fun["id"].(float64))), map[string]any{"name": "Eating"}, nil, &out); st != 200 {
+		t.Fatalf("rename group %d %+v", st, out)
+	}
+	c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+	if got := catAvail(plan, "Food"); got != 1800 {
+		t.Fatalf("Food available %d want 1800", got)
+	}
+	for _, g := range plan["groups"].([]any) {
+		groups = append(groups, g.(map[string]any))
+	}
+	if groups[1]["name"] != "Eating" || len(groups[1]["categories"].([]any)) != 1 || len(groups[0]["categories"].([]any)) != 0 {
+		t.Fatalf("groups after move: %+v", groups)
 	}
 }
 

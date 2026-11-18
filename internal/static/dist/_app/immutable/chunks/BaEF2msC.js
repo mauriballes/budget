@@ -1,1 +1,0 @@
-import{n as e,r as t}from"./ClpQ0u2f.js";var n=()=>e(`/v1/me`),r=(e,n)=>t(`/v1/auth/login`,{email:e,password:n}),i=(e,n)=>t(`/v1/auth/register`,{email:e,password:n}),a=()=>t(`/v1/auth/logout`),o=(e,n)=>t(`/v1/me/password`,{current_password:e,new_password:n});export{i as a,n as i,r as n,a as r,o as t};
