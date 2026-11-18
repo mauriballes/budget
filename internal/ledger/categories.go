@@ -98,16 +98,30 @@ func (s *Store) Assign(userID, categoryID int64, month string, amount int64) err
 	if _, err := s.GetCategory(userID, categoryID); err != nil {
 		return err
 	}
-	_, err := s.DB.Exec(
+	return insertAssignment(s.DB, userID, categoryID, month, amount)
+}
+
+func insertAssignment(db interface {
+	Exec(string, ...any) (sql.Result, error)
+}, userID, categoryID int64, month string, amount int64) error {
+	_, err := db.Exec(
 		`INSERT INTO assignments (user_id, category_id, month, amount, created_at) VALUES (?, ?, ?, ?, ?)`,
 		userID, categoryID, month, amount, now(),
 	)
 	return err
 }
 
+// Cover moves amount of this month's assignment from one category to another
+// of the same currency. Both rows land in one database transaction.
 func (s *Store) Cover(userID, fromID, toID int64, month string, amount int64) error {
 	if amount <= 0 {
 		return fmt.Errorf("cover amount must be positive")
+	}
+	if !validMonth(month) {
+		return fmt.Errorf("month must be YYYY-MM")
+	}
+	if fromID == toID {
+		return fmt.Errorf("cover needs two different categories")
 	}
 	from, err := s.GetCategory(userID, fromID)
 	if err != nil {
@@ -120,8 +134,16 @@ func (s *Store) Cover(userID, fromID, toID int64, month string, amount int64) er
 	if from.Currency != to.Currency {
 		return fmt.Errorf("cover must be same currency")
 	}
-	if err := s.Assign(userID, fromID, month, -amount); err != nil {
+	tx, err := s.DB.Begin()
+	if err != nil {
 		return err
 	}
-	return s.Assign(userID, toID, month, amount)
+	defer tx.Rollback()
+	if err := insertAssignment(tx, userID, fromID, month, -amount); err != nil {
+		return err
+	}
+	if err := insertAssignment(tx, userID, toID, month, amount); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

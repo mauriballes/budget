@@ -630,3 +630,66 @@ func TestConfirmTwiceConflicts(t *testing.T) {
 func itoa(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
+
+func TestCoverEndpoint(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var bob, group, groc, dining, travel, out map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "BOB", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &bob)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	gid := group["id"]
+	c.json("POST", "/v1/categories", map[string]any{"group_id": gid, "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": gid, "name": "Dining", "currency": "BOB"}, nil, &dining)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": gid, "name": "Travel", "currency": "USD"}, nil, &travel)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": groc["id"], "month": "2026-11", "amount": 1000}, nil, &out)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": dining["id"], "month": "2026-11", "amount": 3000}, nil, &out)
+	c.json("POST", "/v1/transactions", map[string]any{"account_id": bob["id"], "category_id": groc["id"], "amount": -2500, "date": "2026-11-10"}, nil, &out)
+
+	avail := func() (int64, int64) {
+		var plan map[string]any
+		c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+		return catAvail(plan, "Groceries"), catAvail(plan, "Dining")
+	}
+	if g, d := avail(); g != -1500 || d != 3000 {
+		t.Fatalf("before cover groceries=%d dining=%d", g, d)
+	}
+
+	// Rejected covers change nothing.
+	other := newClient(t, ts.URL)
+	var u map[string]any
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	c.json("POST", "/v1/admin/users/"+itoa(int64(u["id"].(float64)))+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	var og, oc map[string]any
+	other.json("POST", "/v1/category-groups", map[string]string{"name": "Mine"}, nil, &og)
+	other.json("POST", "/v1/categories", map[string]any{"group_id": og["id"], "name": "Mine", "currency": "BOB"}, nil, &oc)
+
+	rejected := []struct {
+		name   string
+		by     *client
+		body   map[string]any
+		status int
+	}{
+		{"cross currency", c, map[string]any{"from_category_id": travel["id"], "to_category_id": groc["id"], "month": "2026-11", "amount": 1500}, 400},
+		{"same category", c, map[string]any{"from_category_id": groc["id"], "to_category_id": groc["id"], "month": "2026-11", "amount": 1500}, 400},
+		{"zero amount", c, map[string]any{"from_category_id": dining["id"], "to_category_id": groc["id"], "month": "2026-11", "amount": 0}, 400},
+		{"bad month", c, map[string]any{"from_category_id": dining["id"], "to_category_id": groc["id"], "month": "2026-13-01", "amount": 1500}, 400},
+		{"other user moves my money", other, map[string]any{"from_category_id": dining["id"], "to_category_id": groc["id"], "month": "2026-11", "amount": 1500}, 404},
+		{"other user pulls from me", other, map[string]any{"from_category_id": dining["id"], "to_category_id": oc["id"], "month": "2026-11", "amount": 1500}, 404},
+	}
+	for _, tc := range rejected {
+		if st := tc.by.json("POST", "/v1/cover", tc.body, nil, &out); st != tc.status {
+			t.Fatalf("%s: status %d want %d (%+v)", tc.name, st, tc.status, out)
+		}
+		if g, d := avail(); g != -1500 || d != 3000 {
+			t.Fatalf("%s changed the plan: groceries=%d dining=%d", tc.name, g, d)
+		}
+	}
+
+	if st := c.json("POST", "/v1/cover", map[string]any{"from_category_id": dining["id"], "to_category_id": groc["id"], "month": "2026-11", "amount": 1500}, nil, &out); st != 200 {
+		t.Fatalf("cover %d %+v", st, out)
+	}
+	if g, d := avail(); g != 0 || d != 1500 {
+		t.Fatalf("after cover groceries=%d dining=%d, want 0 and 1500", g, d)
+	}
+}

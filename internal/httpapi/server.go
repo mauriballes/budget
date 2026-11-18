@@ -46,6 +46,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/category-groups", s.requireUser(s.createGroup))
 	mux.HandleFunc("POST /v1/categories", s.requireUser(s.createCategory))
 	mux.HandleFunc("POST /v1/assign", s.requireUser(s.assign))
+	mux.HandleFunc("POST /v1/cover", s.requireUser(s.cover))
 	mux.HandleFunc("GET /v1/plan", s.requireUser(s.plan))
 
 	mux.HandleFunc("POST /v1/tokens", s.requireUser(s.createToken))

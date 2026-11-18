@@ -65,3 +65,21 @@ func (s *Server) assign(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
 }
+
+func (s *Server) cover(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	var body struct {
+		FromCategoryID int64  `json:"from_category_id"`
+		ToCategoryID   int64  `json:"to_category_id"`
+		Month          string `json:"month"`
+		Amount         int64  `json:"amount"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if err := s.Ledger.Cover(u.ID, body.FromCategoryID, body.ToCategoryID, body.Month, body.Amount); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
+}
