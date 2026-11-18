@@ -27,10 +27,14 @@ func main() {
 	}
 	defer conn.Close()
 
+	classifier := jev.New(os.Getenv("TYPESAFE_API_KEY"))
+	if u := os.Getenv("JEV_BASE_URL"); u != "" {
+		classifier.BaseURL = u // e2e points this at a local stub
+	}
 	srv := &httpapi.Server{
 		Auth:       &auth.Store{DB: conn, AdminEmail: os.Getenv("ADMIN_EMAIL")},
 		Ledger:     &ledger.Store{DB: conn},
-		Classifier: jev.New(os.Getenv("TYPESAFE_API_KEY")),
+		Classifier: classifier,
 		Secret:     os.Getenv("SESSION_SECRET"),
 	}
 	log.Printf("listening on :%s", port)

@@ -32,3 +32,7 @@ if [ ! -d web/node_modules ] || [ web/package-lock.json -nt web/node_modules/.pa
   (cd web && npm ci --no-audit --no-fund)
 fi
 done_step
+
+step "Playwright Chromium (e2e)"
+(cd web && npx playwright install --with-deps chromium >/dev/null)
+done_step
