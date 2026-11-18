@@ -40,7 +40,7 @@ test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }
 	await expect(rtaUsd).toContainText('200.00 USD');
 
 	await page.getByLabel('Assign to Groceries').fill('400');
-	await page.getByLabel('Assign to Groceries').press('Enter');
+	await page.getByRole('button', { name: 'Apply to Groceries' }).click();
 	await expect(available(page, 'Groceries')).toHaveText('400.00');
 	await expect(rtaBob).toContainText('600.00 BOB');
 	await expect(rtaUsd).toContainText('200.00 USD');

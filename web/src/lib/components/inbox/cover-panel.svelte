@@ -33,13 +33,14 @@
 		ondone: () => void;
 	} = $props();
 
-	// Prefer the category with the most available.
+	// List the category with the most available first, but make the user pick one.
 	const sorted = $derived([...candidates].sort((a, b) => b.available - a.available));
-	let fromId = $state<number | null>(untrack(() => sorted[0]?.id ?? null));
+	let fromId = $state<number | null>(null);
 	let amount = $state<number | null>(untrack(() => overspent));
 	let open = $state(false);
 	let busy = $state(false);
 	const from = $derived(sorted.find((c) => c.id === fromId));
+	const fmt = (n: number) => formatMoney(n, currency);
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -59,7 +60,9 @@
 		<h3 id="cover-title" class="font-semibold text-red-800 dark:text-red-200">
 			{categoryName} is overspent by {formatMoney(overspent, currency)}
 		</h3>
-		<p class="text-muted-foreground text-sm">Cover it from another {currency} category, or leave it red.</p>
+		<p class="text-muted-foreground text-sm">
+			Optional: the spend is already saved. Cover it from another {currency} category, or keep it overspent.
+		</p>
 	</div>
 
 	{#if sorted.length}
@@ -101,12 +104,18 @@
 				<MoneyInput id="cover-amount" bind:value={amount} required class="bg-background" />
 			</div>
 			<Button type="submit" disabled={busy || !from || !amount || amount <= 0}>Cover</Button>
+			{#if from && amount != null && amount > 0}
+				<p role="status" class="text-sm tabular-nums sm:col-span-3">
+					{from.name}: {fmt(from.available)} → <span class={cn(from.available - amount < 0 && 'text-red-700')}>{fmt(from.available - amount)}</span>
+					· {categoryName}: {fmt(-overspent)} → {fmt(amount - overspent)}
+				</p>
+			{/if}
 		</form>
 	{:else}
 		<p class="text-sm">No other {currency} categories to cover from.</p>
 	{/if}
 
 	<div>
-		<Button variant="ghost" onclick={ondone}>Leave it red</Button>
+		<Button variant="ghost" onclick={ondone}>Keep it overspent</Button>
 	</div>
 </section>

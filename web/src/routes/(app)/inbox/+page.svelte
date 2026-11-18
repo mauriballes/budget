@@ -7,7 +7,9 @@
 
 <svelte:head><title>Inbox · Budget</title></svelte:head>
 
-<h2 class="mb-4 text-xl font-semibold">Inbox</h2>
+<h2 class="mb-4 text-xl font-semibold">
+	Inbox{#if budget.drafts.length}<span class="text-muted-foreground font-normal"> · {budget.drafts.length} to confirm</span>{/if}
+</h2>
 {#if budget.drafts.length === 0}
 	<p class="text-muted-foreground">No drafts. Agents add them with <code>POST /v1/notes</code>.</p>
 {:else}

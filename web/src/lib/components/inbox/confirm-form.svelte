@@ -28,11 +28,8 @@
 		accountId: String(
 			draft.account_id ?? budget.accounts.find((a) => !draft.currency || a.currency === draft.currency)?.id ?? ''
 		),
-		categoryId: String(
-			draft.suggested_category_id ??
-				budget.categories.find((c) => !draft.currency || c.currency === draft.currency)?.id ??
-				''
-		),
+		// Only Jev's suggestion preselects a category; otherwise the user must pick one.
+		categoryId: draft.suggested_category_id ? String(draft.suggested_category_id) : '',
 		amount: draft.amount
 	}));
 	let accountId = $state(initial.accountId);
@@ -48,6 +45,7 @@
 	let busy = $state(false);
 
 	const category = $derived(categories.find((c) => String(c.id) === categoryId));
+	const suggested = $derived(!!category && category.id === draft.suggested_category_id);
 	// Preview only: the server recomputes on confirm.
 	const after = $derived(
 		category && amount != null && date.slice(0, 7) === budget.month ? category.available - amount : null
@@ -88,10 +86,14 @@
 			/>
 		</div>
 		<div class="grid gap-2">
-			<Label for="confirm-category">Category</Label>
+			<Label for="confirm-category">
+				Category
+				{#if suggested}<span class="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs font-normal">Suggested</span>{/if}
+			</Label>
 			<FieldSelect
 				id="confirm-category"
 				bind:value={categoryId}
+				placeholder="Choose category"
 				items={categories.map((c) => ({ value: String(c.id), label: c.name }))}
 			/>
 		</div>

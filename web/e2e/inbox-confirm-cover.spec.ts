@@ -33,12 +33,16 @@ test('confirm a note that overspends, then cover it @phone', async ({ page }) =>
 	await page.getByRole('button', { name: 'Confirm' }).click();
 	const panel = page.getByRole('region', { name: /Groceries is overspent by 20.00 BOB/ });
 	await expect(panel).toBeVisible();
-	// Only same-currency categories are offered; Dining has the most.
-	await expect(page.getByRole('combobox', { name: 'Cover from' })).toHaveText(/Dining · 100.00 BOB/);
-	await page.getByRole('combobox', { name: 'Cover from' }).click();
+	await expect(page.getByText('Spend recorded', { exact: true })).toBeVisible();
+	// No donor is preselected; only same-currency categories are offered.
+	const from = page.getByRole('combobox', { name: 'Cover from' });
+	await expect(from).toHaveText(/Choose a category/);
+	await expect(page.getByRole('button', { name: 'Cover', exact: true })).toBeDisabled();
+	await from.click();
 	await expect(page.getByRole('option')).toHaveText([/Dining/]);
-	await page.keyboard.press('Escape');
+	await page.getByRole('option', { name: /Dining/ }).click();
 	await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('20.00');
+	await expect(panel.getByRole('status')).toHaveText(/Dining: 100.00 BOB → 80.00 BOB · Groceries: -20.00 BOB → 0.00 BOB/);
 
 	await page.getByRole('button', { name: 'Cover', exact: true }).click();
 	await expect(page).toHaveURL(/\/inbox$/);

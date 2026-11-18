@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import { createToken, deleteToken, listTokens } from '#lib/api/tokens.js';
 	import type { Token } from '#lib/api/types.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -11,6 +12,17 @@
 	let tokens = $state<Token[]>([]);
 	let name = $state('agent');
 	let created = $state('');
+	let copied = $state(false);
+
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(created);
+			copied = true;
+			toast.success('Token copied');
+		} catch {
+			toast.error('Could not copy. Select the token and copy it by hand.');
+		}
+	}
 
 	const load = async () => {
 		const t = await attempt(listTokens);
@@ -23,6 +35,7 @@
 		const t = await attempt(() => createToken(name));
 		if (!t) return;
 		created = t.token;
+		copied = false;
 		await load();
 	}
 
@@ -45,6 +58,10 @@
 		<div role="status" class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
 			<p class="mb-1 font-medium">Copy this token now. It will not be shown again.</p>
 			<code aria-label="New token" class="break-all">{created}</code>
+			<div class="mt-2 flex gap-2">
+				<Button size="sm" onclick={copy}>{copied ? 'Copied' : 'Copy'}</Button>
+				<Button size="sm" variant="ghost" onclick={() => (created = '')}>Hide</Button>
+			</div>
 		</div>
 	{/if}
 

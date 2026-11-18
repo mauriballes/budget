@@ -1,16 +1,41 @@
 <script lang="ts">
 	import AddAccountForm from '#lib/components/accounts/add-account-form.svelte';
 	import TransferForm from '#lib/components/accounts/transfer-form.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { formatMoney } from '#lib/money.js';
 	import { budget } from '#lib/state/budget.svelte.js';
+
+	// Adding an account is rare: the form starts open only when there are none yet.
+	let adding = $state(false);
+	let decided = false;
+	$effect(() => {
+		if (!decided && budget.plan) {
+			decided = true;
+			adding = budget.accounts.length === 0;
+		}
+	});
 </script>
 
 <svelte:head><title>Accounts · Budget</title></svelte:head>
 
 <div class="flex flex-col gap-6">
-	<h2 class="text-xl font-semibold">Accounts</h2>
+	<div class="flex items-center justify-between gap-2">
+		<h2 class="text-xl font-semibold">Accounts</h2>
+		{#if budget.accounts.length}
+			<Button variant="outline" size="sm" aria-expanded={adding} onclick={() => (adding = !adding)}>
+				{adding ? 'Close' : 'New account'}
+			</Button>
+		{/if}
+	</div>
+
+	{#if adding}
+		<Card.Root>
+			<Card.Header><Card.Title>Add account</Card.Title></Card.Header>
+			<Card.Content><AddAccountForm /></Card.Content>
+		</Card.Root>
+	{/if}
 
 	{#if budget.accounts.length}
 		<div class="overflow-x-auto rounded-md border">
@@ -36,13 +61,8 @@
 			</Table.Root>
 		</div>
 	{:else}
-		<p class="text-muted-foreground">No accounts yet. Add one below.</p>
+		<p class="text-muted-foreground">No accounts yet. Add one above.</p>
 	{/if}
-
-	<Card.Root>
-		<Card.Header><Card.Title>Add account</Card.Title></Card.Header>
-		<Card.Content><AddAccountForm /></Card.Content>
-	</Card.Root>
 
 	<Card.Root>
 		<Card.Header>

@@ -1,6 +1,6 @@
 // Stands in for TypeSafe System One during e2e runs (the Go app's JEV_BASE_URL).
 // Deterministic: picks the first category (by label) whose name appears in the
-// note, else the first category. Same request/response shape as internal/jev.
+// note, else no choice (the app then stores no suggestion). Same request/response shape as internal/jev.
 // Usage: node e2e/jev-stub.mjs <port>
 import { createServer } from 'node:http';
 
@@ -20,6 +20,6 @@ createServer((req, res) => {
 		const note = String(parsed.state ?? '').toLowerCase();
 		const hit = labels.find((l) => note.includes(l.replace(/ \([A-Z]{3}\)$/, '').toLowerCase()));
 		res.writeHead(200, { 'Content-Type': 'application/json' });
-		res.end(JSON.stringify({ answers: { category: { choice: hit ?? labels[0] ?? '' } } }));
+		res.end(JSON.stringify({ answers: { category: { choice: hit ?? '' } } }));
 	});
 }).listen(port, '127.0.0.1');

@@ -31,11 +31,16 @@
 <div class="mx-auto max-w-2xl">
 	<a href="/inbox" class="text-muted-foreground text-sm hover:underline">← Inbox</a>
 	<Card.Root class="mt-2">
-		<Card.Header><Card.Title>Confirm draft</Card.Title></Card.Header>
+		<Card.Header><Card.Title>{result ? 'Spend recorded' : 'Confirm draft'}</Card.Title></Card.Header>
 		<Card.Content>
 			{#if result}
 				{@const { res, month } = result}
 				{@const cat = budget.categories.find((c) => c.id === res.transaction.category_id)}
+				{@const acct = budget.accounts.find((a) => a.id === res.transaction.account_id)}
+				<p role="status" class="mb-4 text-emerald-700">
+					Saved {formatMoney(Math.abs(res.transaction.amount), res.transaction.currency)} from
+					{acct?.name ?? 'account'} to {cat?.name ?? 'category'} on {res.transaction.date}.
+				</p>
 				{#if res.overspent && cat}
 					<CoverPanel
 						categoryId={cat.id}
@@ -48,8 +53,8 @@
 					/>
 				{:else}
 					<div class="flex flex-col gap-4">
-						<p role="status" class="text-emerald-700">
-							Posted. {cat?.name ?? 'Category'} has {formatMoney(res.available, res.transaction.currency)} available.
+						<p class="text-muted-foreground">
+							{cat?.name ?? 'Category'} has {formatMoney(res.available, res.transaction.currency)} available.
 						</p>
 						<div><Button onclick={finish}>Back to inbox</Button></div>
 					</div>

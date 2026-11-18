@@ -13,10 +13,10 @@
 		<Table.Header>
 			<Table.Row>
 				<Table.Head>Category</Table.Head>
-				<Table.Head class="text-right">Assigned</Table.Head>
-				<Table.Head class="text-right">Activity</Table.Head>
+				<Table.Head class="hidden text-right sm:table-cell">Assigned</Table.Head>
+				<Table.Head class="hidden text-right sm:table-cell">Activity</Table.Head>
 				<Table.Head class="text-right">Available</Table.Head>
-				<Table.Head class="text-right">Assign</Table.Head>
+				<Table.Head class="text-right">Add</Table.Head>
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
@@ -26,11 +26,15 @@
 				</Table.Row>
 				{#each group.categories as c (c.id)}
 					<Table.Row aria-label={c.name}>
-						<Table.Cell>
+						<Table.Cell class="whitespace-normal">
 							{c.name} <span class="text-muted-foreground text-xs">{c.currency}</span>
+							<!-- Phones hide the Assigned and Activity columns; show them here instead. -->
+							<div class="text-muted-foreground text-xs tabular-nums sm:hidden">
+								Assigned {formatMoney(c.assigned)} · Activity {formatMoney(c.activity)}
+							</div>
 						</Table.Cell>
-						<Table.Cell class="text-right tabular-nums">{formatMoney(c.assigned)}</Table.Cell>
-						<Table.Cell class="text-right tabular-nums">{formatMoney(c.activity)}</Table.Cell>
+						<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.assigned)}</Table.Cell>
+						<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.activity)}</Table.Cell>
 						<Table.Cell class="text-right" data-label="available">
 							<AvailableBadge amount={c.available} />
 						</Table.Cell>
