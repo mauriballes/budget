@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, uniqueEmail } from './helpers';
+import { ADMIN, signInNewUser, uniqueEmail } from './helpers';
 
 // Journey 1: register → pending → admin approves → sign in; rejected users stay out.
 
@@ -59,4 +59,24 @@ test('a rejected user cannot sign in', async ({ page, browser }) => {
 test('signed-out visits land on the login page', async ({ page }) => {
 	await page.goto('/inbox');
 	await expect(page).toHaveURL(/\/login$/);
+});
+
+test('change password in Settings, then sign in with the new one', async ({ page }) => {
+	const user = await signInNewUser(page, 'pw');
+
+	await page.goto('/settings');
+	await page.getByLabel('Current password').fill(user.password);
+	await page.getByLabel('New password', { exact: true }).fill('fresh-pass-456');
+	await page.getByLabel('Confirm new password').fill('fresh-pass-45');
+	await expect(page.getByRole('alert')).toHaveText('Passwords do not match.');
+	await expect(page.getByRole('button', { name: 'Change password' })).toBeDisabled();
+	await page.getByLabel('Confirm new password').fill('fresh-pass-456');
+	await page.getByRole('button', { name: 'Change password' }).click();
+	await expect(page.getByText('Password changed')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	await signIn(page, user.email, user.password);
+	await expect(page.getByRole('alert')).toHaveText('invalid email or password');
+	await signIn(page, user.email, 'fresh-pass-456');
+	await expect(page).toHaveURL('/');
 });

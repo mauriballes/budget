@@ -704,3 +704,47 @@ func TestCoverEndpoint(t *testing.T) {
 		t.Fatalf("after cover groceries=%d dining=%d, want 0 and 1500", g, d)
 	}
 }
+
+func TestChangePassword(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	other := newClient(t, ts.URL)
+	var out map[string]any
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &out)
+	var tok map[string]any
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	bearer := map[string]string{"Authorization": "Bearer " + tok["token"].(string)}
+
+	change := func(by *client, cur, next string, h map[string]string) int {
+		return by.json("POST", "/v1/me/password", map[string]string{"current_password": cur, "new_password": next}, h, &out)
+	}
+	if st := change(newClient(t, ts.URL), "password1", "new-password-1", bearer); st != 403 {
+		t.Fatalf("agent token changed password: %d", st)
+	}
+	if st := change(c, "wrong-pass", "new-password-1", nil); st != 400 {
+		t.Fatalf("wrong current password: %d", st)
+	}
+	if st := change(c, "password1", "short", nil); st != 400 {
+		t.Fatalf("short new password: %d", st)
+	}
+	if st := change(c, "password1", "new-password-1", nil); st != 200 {
+		t.Fatalf("change %d %+v", st, out)
+	}
+
+	if st := c.json("GET", "/v1/me", nil, nil, &out); st != 200 {
+		t.Fatalf("own session signed out: %d", st)
+	}
+	if st := other.json("GET", "/v1/me", nil, nil, &out); st != 401 {
+		t.Fatalf("other session survived: %d", st)
+	}
+	fresh := newClient(t, ts.URL)
+	if st := fresh.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &out); st != 401 {
+		t.Fatalf("old password still works: %d", st)
+	}
+	if st := fresh.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "new-password-1"}, nil, &out); st != 200 {
+		t.Fatalf("new password login: %d", st)
+	}
+	if st := c.json("POST", "/v1/notes", map[string]string{"text": "x 10 bs"}, bearer, &out); st != 201 {
+		t.Fatalf("agent token broke after password change: %d", st)
+	}
+}

@@ -146,6 +146,34 @@ func (s *Store) SetStatus(id int64, status string) error {
 	return nil
 }
 
+// SetPassword replaces a user's password and signs out every session except
+// keepSession (pass "" to sign out all of them). Agent tokens keep working.
+func (s *Store) SetPassword(userID int64, password, keepSession string) error {
+	if len(password) < 8 {
+		return fmt.Errorf("password must be at least 8 characters")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, string(hash), userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ? AND id != ?`, userID, keepSession); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *Store) CreateSession(userID int64, ttl time.Duration) (string, time.Time, error) {
 	id, err := randomHex(32)
 	if err != nil {

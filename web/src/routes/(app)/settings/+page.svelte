@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CategoryForms from '#lib/components/settings/category-forms.svelte';
+	import PasswordForm from '#lib/components/settings/password-form.svelte';
 	import TokenManager from '#lib/components/settings/token-manager.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 </script>
@@ -25,5 +26,13 @@
 			</Card.Description>
 		</Card.Header>
 		<Card.Content><TokenManager /></Card.Content>
+	</Card.Root>
+
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>Password</Card.Title>
+			<Card.Description>Other devices are signed out. Agent tokens keep working.</Card.Description>
+		</Card.Header>
+		<Card.Content><PasswordForm /></Card.Content>
 	</Card.Root>
 </div>

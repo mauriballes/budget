@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -26,6 +27,18 @@ func main() {
 		log.Fatal(err)
 	}
 	defer conn.Close()
+
+	if len(os.Args) > 1 && os.Args[1] == "reset-password" {
+		if len(os.Args) != 3 {
+			log.Fatal("usage: app reset-password <email>  (new password on stdin)")
+		}
+		fmt.Fprintln(os.Stderr, "New password (at least 8 characters), then Enter:")
+		if err := resetPassword(conn, os.Args[2], os.Stdin); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Fprintln(os.Stderr, "Password updated; existing sessions signed out.")
+		return
+	}
 
 	classifier := jev.New(os.Getenv("TYPESAFE_API_KEY"))
 	if u := os.Getenv("JEV_BASE_URL"); u != "" {

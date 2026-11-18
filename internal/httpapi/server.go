@@ -31,6 +31,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/auth/login", s.login)
 	mux.HandleFunc("POST /v1/auth/logout", s.logout)
 	mux.HandleFunc("GET /v1/me", s.requireUser(s.me))
+	mux.HandleFunc("POST /v1/me/password", s.requireUser(s.changePassword))
 	mux.HandleFunc("GET /v1/admin/users", s.requireAdmin(s.adminUsers))
 	mux.HandleFunc("POST /v1/admin/users/{id}/approve", s.requireAdmin(s.adminApprove))
 	mux.HandleFunc("POST /v1/admin/users/{id}/reject", s.requireAdmin(s.adminReject))

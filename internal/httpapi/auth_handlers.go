@@ -1,11 +1,14 @@
 package httpapi
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mauriballes/budget/internal/auth"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func userJSON(u *auth.User) map[string]any {
@@ -62,6 +65,33 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		_ = s.Auth.DeleteSession(c.Value)
 	}
 	http.SetCookie(w, &http.Cookie{Name: "session", Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
+	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
+}
+
+// changePassword needs the session cookie and the current password; an agent
+// token alone cannot change it.
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	c, err := r.Cookie("session")
+	if err != nil || strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		writeErr(w, auth.ErrForbidden)
+		return
+	}
+	var body struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(body.CurrentPassword)) != nil {
+		writeErr(w, fmt.Errorf("current password is wrong"))
+		return
+	}
+	if err := s.Auth.SetPassword(u.ID, body.NewPassword, c.Value); err != nil {
+		writeErr(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
 }
 
