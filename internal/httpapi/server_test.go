@@ -9,6 +9,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/mauriballes/budget/internal/auth"
@@ -336,6 +337,16 @@ func TestAgentTokenCannotTouchOtherUser(t *testing.T) {
 	var tok map[string]any
 	other.json("POST", "/v1/tokens", map[string]string{"name": "x"}, nil, &tok)
 	token := tok["token"].(string)
+
+	var list []map[string]any
+	other.json("GET", "/v1/tokens", nil, nil, &list)
+	if len(list) != 1 || list[0]["name"] != "x" || !strings.HasPrefix(token, list[0]["prefix"].(string)) || list[0]["id"] == nil {
+		t.Fatalf("token list shape: %+v", list)
+	}
+	admin.json("GET", "/v1/tokens", nil, nil, &list)
+	if len(list) != 0 {
+		t.Fatalf("admin sees other's tokens: %+v", list)
+	}
 
 	var acct map[string]any
 	admin.json("POST", "/v1/accounts", map[string]any{"name": "A", "type": "cash", "currency": "BOB", "starting_balance": 100, "date": "2026-11-01"}, nil, &acct)

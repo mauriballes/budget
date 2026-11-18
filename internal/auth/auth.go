@@ -253,10 +253,10 @@ func (s *Store) DeleteToken(userID, id int64) error {
 }
 
 type Token struct {
-	ID        int64
-	Name      string
-	Prefix    string
-	CreatedAt string
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Prefix    string `json:"prefix"`
+	CreatedAt string `json:"created_at"`
 }
 
 func randomHex(n int) (string, error) {
