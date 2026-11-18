@@ -15,7 +15,9 @@ export PORT=8080
 go run ./cmd/app
 ```
 
-UI: `cd web && npm install && npm run build`, then reload. Dev: run Go, then `cd web && npm run dev` (Vite proxies `/v1`).
+UI: `cd web && npm install && npm run build`, then reload. Dev: run Go, then `cd web && npm run dev` (Vite proxies `/v1`). E2E: `cd web && npx playwright install chromium && npm run test:e2e`.
+
+Contributors and agents: see `AGENTS.md` and `web/AGENTS.md`.
 
 ## Door
 

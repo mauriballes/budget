@@ -17,14 +17,17 @@ internal/notes/     amount + currency parser for notes
 internal/jev/       TypeSafe classifier client (+ Fake for tests)
 internal/httpapi/   /v1 routes, auth middleware, SPA fallback; integration tests
 internal/static/    embedded UI build (dist/ is generated, committed)
-web/                Svelte UI source (Vite)
+web/                SvelteKit SPA (see web/AGENTS.md); e2e/ holds Playwright journeys
+.agents/skills/     repo skills: adding-an-endpoint, adding-a-page, running-e2e
 ```
 
 ## Commands
 
 ```bash
 go test ./...                        # unit + HTTP integration tests
+cd web && npm run check              # svelte-check
 cd web && npm run build              # writes internal/static/dist
+cd web && npm run test:e2e           # build + Playwright journeys against the real binary
 go run ./cmd/app                     # serves API + embedded UI on $PORT
 amp orb services ensure              # in an orb: API on :8080 + Vite dev portal
 ```
@@ -45,6 +48,7 @@ These come from the product spec. Breaking one is a bug even if tests pass.
 
 ## Changing code
 
-- New endpoint: route in `httpapi`, method on `ledger.Store` (or `auth.Store`) taking `userID`, and an integration test in `internal/httpapi/server_test.go` that also checks another user can't reach it.
-- UI change: rebuild with `npm run build` in `web/` and commit `internal/static/dist` with the source.
-- Every push to `main` deploys to Danma via `.github/workflows/deploy.yml`.
+- New endpoint (skill `adding-an-endpoint`): route in `httpapi`, method on `ledger.Store` (or `auth.Store`) taking `userID`, and an integration test in `internal/httpapi/server_test.go` that also checks another user can't reach it.
+- New page or UI change: follow `web/AGENTS.md` (skill `adding-a-page`), rebuild with `npm run build` in `web/`, and commit `internal/static/dist` with the source.
+- A change to a user journey (sign-in, plan, inbox → confirm → cover, transfer, reconcile, isolation) updates its spec in `web/e2e/` (skill `running-e2e`).
+- Every push to `main` deploys to Danma via `.github/workflows/deploy.yml`, after Go tests, `npm run check`, and e2e pass.
