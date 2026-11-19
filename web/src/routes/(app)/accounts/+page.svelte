@@ -7,6 +7,11 @@
 	import { formatMoney } from '#lib/money.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
+	// A transfer needs two accounts in the same currency.
+	const canTransfer = $derived(
+		budget.accounts.some((a, i) => budget.accounts.some((b, j) => j !== i && b.currency === a.currency))
+	);
+
 	// Adding an account is rare: the form starts open only when there are none yet.
 	let adding = $state(false);
 	let decided = false;
@@ -64,11 +69,15 @@
 		<p class="text-muted-foreground">No accounts yet. Add one above.</p>
 	{/if}
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>Transfer</Card.Title>
-			<Card.Description>Between accounts of the same currency. Ready to Assign does not change.</Card.Description>
-		</Card.Header>
-		<Card.Content><TransferForm /></Card.Content>
-	</Card.Root>
+	{#if canTransfer}
+		<Card.Root>
+			<Card.Header>
+				<Card.Title>Transfer</Card.Title>
+				<Card.Description>Between accounts of the same currency. Ready to Assign does not change.</Card.Description>
+			</Card.Header>
+			<Card.Content><TransferForm /></Card.Content>
+		</Card.Root>
+	{:else if budget.accounts.length}
+		<p class="text-muted-foreground text-sm">Transfers appear once you have two accounts in the same currency.</p>
+	{/if}
 </div>

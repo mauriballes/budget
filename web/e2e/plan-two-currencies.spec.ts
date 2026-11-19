@@ -19,6 +19,10 @@ test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }
 		await expect(page.getByRole('cell', { name, exact: true })).toBeVisible();
 	}
 
+	// One BOB and one USD account: nothing to transfer between yet.
+	await expect(page.getByText('Transfers appear once you have two accounts in the same currency.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Transfer', exact: true })).toHaveCount(0);
+
 	await page.goto('/settings');
 	await page.getByLabel('Group name').fill('Monthly');
 	await page.getByRole('button', { name: 'Add group' }).click();
