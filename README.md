@@ -34,3 +34,16 @@ Create a token in Settings after sign-in. Confirm drafts in Inbox.
 ## Danma
 
 `Dockerfile` + `.github/workflows/deploy.yml`. On the VPS, `add-app.sh --name budget --domain … --port … --image ghcr.io/<owner>/budget:latest`. Secrets: `DEPLOY_HOST`, `DEPLOY_SSH_KEY`. Runtime env: `ADMIN_EMAIL`, `SESSION_SECRET`, `TYPESAFE_API_KEY`.
+
+## Moving in from YNAB
+
+One-time import of YNAB plans (one per currency, BOB or USD) into an approved user with no accounts or categories yet. The token comes only from `YNAB_PAT`. The import runs in one transaction, checks every account balance, every category's available per month, and Ready to Assign against YNAB, and rolls back on any difference. On Danma, inside the container:
+
+```bash
+export YNAB_PAT=...   # YNAB > Account Settings > Developer Settings
+podman exec -e YNAB_PAT budget /app import-ynab you@example.com                                  # list plans
+podman exec -e YNAB_PAT budget /app import-ynab you@example.com --plan <bob-id> --plan <usd-id> --dry-run
+podman exec -e YNAB_PAT budget /app import-ynab you@example.com --plan <bob-id> --plan <usd-id>
+```
+
+Tracking (off-budget) accounts are skipped. Credit cards and split transactions abort the import.

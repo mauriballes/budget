@@ -1,0 +1,60 @@
+{
+  "data": {
+    "plan": {
+      "id": "p1",
+      "name": "Test BOB",
+      "currency_format": { "iso_code": "BOB" },
+      "accounts": [
+        { "id": "a1", "name": "Bank", "type": "checking", "on_budget": true, "closed": false, "balance": 225000, "deleted": false },
+        { "id": "a2", "name": "Wallet", "type": "cash", "on_budget": true, "closed": true, "balance": 0, "deleted": false },
+        { "id": "ob", "name": "Coop", "type": "otherAsset", "on_budget": false, "closed": false, "balance": 10000, "deleted": false },
+        { "id": "gone", "name": "Deleted", "type": "checking", "on_budget": true, "closed": false, "balance": 0, "deleted": true }
+      ],
+      "category_groups": [
+        { "id": "imc", "name": "Internal Master Category", "hidden": false, "deleted": false },
+        { "id": "g1", "name": "Needs", "hidden": false, "deleted": false },
+        { "id": "g2", "name": "Archive", "hidden": true, "deleted": false }
+      ],
+      "categories": [
+        { "id": "rta", "category_group_id": "imc", "name": "Inflow: Ready to Assign", "hidden": false, "deleted": false },
+        { "id": "unc", "category_group_id": "imc", "name": "Uncategorized", "hidden": false, "deleted": false },
+        { "id": "c1", "category_group_id": "g1", "name": "Food", "hidden": false, "deleted": false },
+        { "id": "c2", "category_group_id": "g1", "name": "Rent", "hidden": true, "deleted": false },
+        { "id": "c3", "category_group_id": "g2", "name": "Old", "hidden": false, "deleted": false }
+      ],
+      "payees": [{ "id": "py1", "name": "Market" }],
+      "transactions": [
+        { "id": "t1", "date": "2026-01-01", "amount": 1000000, "memo": "salary", "account_id": "a1", "payee_id": null, "category_id": "rta", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false },
+        { "id": "t2", "date": "2026-01-05", "amount": -300000, "memo": null, "account_id": "a1", "payee_id": "py1", "category_id": "c1", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false },
+        { "id": "t3", "date": "2026-01-10", "amount": 20000, "memo": "refund", "account_id": "a1", "payee_id": "py1", "category_id": "c1", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false },
+        { "id": "t4", "date": "2026-01-15", "amount": -50000, "memo": "cash", "account_id": "a1", "payee_id": null, "category_id": null, "transfer_account_id": "a2", "transfer_transaction_id": "t5", "deleted": false },
+        { "id": "t5", "date": "2026-01-15", "amount": 50000, "memo": "cash", "account_id": "a2", "payee_id": null, "category_id": null, "transfer_account_id": "a1", "transfer_transaction_id": "t4", "deleted": false },
+        { "id": "t6", "date": "2026-01-20", "amount": -50000, "memo": null, "account_id": "a2", "payee_id": null, "category_id": "c2", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false },
+        { "id": "t7", "date": "2026-02-01", "amount": -10000, "memo": "to coop", "account_id": "a1", "payee_id": null, "category_id": "c3", "transfer_account_id": "ob", "transfer_transaction_id": "t8", "deleted": false },
+        { "id": "t8", "date": "2026-02-01", "amount": 10000, "memo": "to coop", "account_id": "ob", "payee_id": null, "category_id": null, "transfer_account_id": "a1", "transfer_transaction_id": "t7", "deleted": false },
+        { "id": "t9", "date": "2026-02-02", "amount": -5000, "memo": "Closed Account", "account_id": "a1", "payee_id": null, "category_id": "rta", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false },
+        { "id": "t10", "date": "2026-02-10", "amount": -400000, "memo": null, "account_id": "a1", "payee_id": "py1", "category_id": "c1", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false },
+        { "id": "t11", "date": "2026-03-05", "amount": -30000, "memo": null, "account_id": "a1", "payee_id": null, "category_id": "c2", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": false },
+        { "id": "t12", "date": "2026-03-06", "amount": -999990, "memo": "deleted", "account_id": "a1", "payee_id": null, "category_id": "c1", "transfer_account_id": null, "transfer_transaction_id": null, "deleted": true }
+      ],
+      "subtransactions": [],
+      "months": [
+        { "month": "2026-01-01", "to_be_budgeted": 0, "categories": [
+          { "id": "c1", "name": "Food", "budgeted": 300000, "balance": 20000, "deleted": false },
+          { "id": "c2", "name": "Rent", "budgeted": 50000, "balance": 0, "deleted": false },
+          { "id": "c3", "name": "Old", "budgeted": 0, "balance": 0, "deleted": false }
+        ] },
+        { "month": "2026-02-01", "to_be_budgeted": 0, "categories": [
+          { "id": "c1", "name": "Food", "budgeted": 100000, "balance": -280000, "deleted": false },
+          { "id": "c2", "name": "Rent", "budgeted": 0, "balance": 0, "deleted": false },
+          { "id": "c3", "name": "Old", "budgeted": 10000, "balance": 0, "deleted": false }
+        ] },
+        { "month": "2026-03-01", "to_be_budgeted": 255000, "categories": [
+          { "id": "c1", "name": "Food", "budgeted": 0, "balance": 0, "deleted": false },
+          { "id": "c2", "name": "Rent", "budgeted": 0, "balance": -30000, "deleted": false },
+          { "id": "c3", "name": "Old", "budgeted": 0, "balance": 0, "deleted": false }
+        ] }
+      ]
+    }
+  }
+}

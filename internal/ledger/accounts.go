@@ -131,3 +131,13 @@ func (s *Store) SetAccountClosed(userID, accountID int64, closed bool) (*Account
 	a.Closed = closed
 	return a, nil
 }
+
+// HasData reports whether the user has any account or category group.
+func (s *Store) HasData(userID int64) (bool, error) {
+	var n int
+	err := s.db().QueryRow(
+		`SELECT (SELECT COUNT(*) FROM accounts WHERE user_id = ?) + (SELECT COUNT(*) FROM category_groups WHERE user_id = ?)`,
+		userID, userID,
+	).Scan(&n)
+	return n > 0, err
+}

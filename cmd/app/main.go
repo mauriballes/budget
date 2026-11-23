@@ -40,6 +40,13 @@ func main() {
 		return
 	}
 
+	if len(os.Args) > 1 && os.Args[1] == "import-ynab" {
+		if err := runImportYNAB(conn, os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	classifier := jev.New(os.Getenv("TYPESAFE_API_KEY"))
 	if u := os.Getenv("JEV_BASE_URL"); u != "" {
 		classifier.BaseURL = u // e2e points this at a local stub
