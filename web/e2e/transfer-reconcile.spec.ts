@@ -51,4 +51,9 @@ test('transfer between BOB accounts and reconcile the wallet', async ({ page }) 
 	await expect(calendar).toHaveCount(0);
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page.getByRole('row').filter({ hasText: 'Tip jar' })).toContainText(`${MONTH}-01`);
+
+	// Newest first: same-day entries list the latest on top; the starting balance is last.
+	const texts = await page.getByRole('table').last().getByRole('row').allTextContents();
+	expect(texts.findIndex((t) => t.includes('Tip jar'))).toBeLessThan(texts.findIndex((t) => t.includes('Starting balance')));
+	expect(texts.at(-1)).toContain('Starting balance');
 });

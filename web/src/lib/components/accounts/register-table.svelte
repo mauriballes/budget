@@ -7,6 +7,11 @@
 
 	let { transactions }: { transactions: Transaction[] } = $props();
 
+	// Newest first: latest date on top, and within a day the latest entered.
+	const rows = $derived(
+		[...transactions].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1))
+	);
+
 	function categoryLabel(t: Transaction) {
 		if (t.kind === 'transfer') return 'Transfer';
 		if (t.category_id == null) return t.kind === 'adjustment' ? 'Reconciliation' : 'Ready to Assign';
@@ -25,7 +30,7 @@
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
-			{#each transactions as t (t.id)}
+			{#each rows as t (t.id)}
 				<Table.Row>
 					<Table.Cell class="whitespace-nowrap tabular-nums">{t.date}</Table.Cell>
 					<Table.Cell>{t.payee || t.memo || ''}</Table.Cell>
