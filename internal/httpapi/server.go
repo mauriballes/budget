@@ -58,6 +58,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /v1/tokens/{id}", s.requireUser(s.deleteToken))
 
 	mux.HandleFunc("POST /v1/notes", s.requireAgent(s.createNote))
+	mux.HandleFunc("POST /v1/suggest", s.requireUser(s.suggestCategory))
 	mux.HandleFunc("GET /v1/drafts", s.requireUser(s.listDrafts))
 	mux.HandleFunc("POST /v1/drafts/{id}/confirm", s.requireUser(s.confirmDraft))
 	mux.HandleFunc("DELETE /v1/drafts/{id}", s.requireUser(s.deleteDraft))

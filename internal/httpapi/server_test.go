@@ -897,3 +897,75 @@ func TestHideCategoryAndCloseAccount(t *testing.T) {
 		t.Fatalf("reopen %d %+v", st, out)
 	}
 }
+
+// recorder answers like jev.Fake and keeps the choices it was offered.
+type recorder struct {
+	choice  string
+	offered *[]string
+}
+
+func (r recorder) Classify(state string, categories map[string]string) (string, error) {
+	*r.offered = (*r.offered)[:0]
+	for label := range categories {
+		*r.offered = append(*r.offered, label)
+	}
+	return r.choice, nil
+}
+
+func TestSuggestCategory(t *testing.T) {
+	var offered []string
+	ts := setupClassifier(t, recorder{choice: "Groceries (BOB)", offered: &offered})
+	c := loginAdmin(t, ts)
+	var g, grocBOB, grocUSD, old, tok, out map[string]any
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &g)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Groceries", "currency": "BOB"}, nil, &grocBOB)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Groceries", "currency": "USD"}, nil, &grocUSD)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Old", "currency": "BOB"}, nil, &old)
+	c.json("PATCH", "/v1/categories/"+itoa(int64(old["id"].(float64))), map[string]any{"hidden": true}, nil, &out)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+
+	other := newClient(t, ts.URL)
+	var u, og, theirs map[string]any
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	c.json("POST", "/v1/admin/users/"+itoa(int64(u["id"].(float64)))+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	other.json("POST", "/v1/category-groups", map[string]string{"name": "Theirs"}, nil, &og)
+	other.json("POST", "/v1/categories", map[string]any{"group_id": og["id"], "name": "Groceries", "currency": "BOB"}, nil, &theirs)
+
+	// Only my visible BOB categories are offered; hidden, USD, and other users' are not.
+	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "BOB"}, nil, &out); st != 200 || out["category_id"] != grocBOB["id"] {
+		t.Fatalf("suggest %d %+v want %v", st, out, grocBOB["id"])
+	}
+	if len(offered) != 1 || offered[0] != "Groceries (BOB)" {
+		t.Fatalf("offered %v", offered)
+	}
+	// Same request with an agent token, as that token's user.
+	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "bob"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &out); st != 200 || out["category_id"] != grocBOB["id"] {
+		t.Fatalf("suggest by token %d %+v", st, out)
+	}
+	// Jev's BOB answer is not a USD category, so a USD request gets nothing.
+	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "USD"}, nil, &out); st != 200 || out["category_id"] != nil {
+		t.Fatalf("USD suggest %d %+v", st, out)
+	}
+	// The other user gets their own category, never mine.
+	if st := other.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "BOB"}, nil, &out); st != 200 || out["category_id"] != theirs["id"] {
+		t.Fatalf("other suggest %d %+v want %v", st, out, theirs["id"])
+	}
+	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "x", "currency": "EUR"}, nil, &out); st != 400 {
+		t.Fatalf("bad currency %d", st)
+	}
+	if st := newClient(t, ts.URL).json("POST", "/v1/suggest", map[string]string{"text": "x", "currency": "BOB"}, nil, &out); st != 401 {
+		t.Fatalf("signed out %d", st)
+	}
+}
+
+func TestSuggestWhenJevIsDown(t *testing.T) {
+	ts := setupClassifier(t, jev.Fake{Err: errJevDown})
+	c := loginAdmin(t, ts)
+	var g, out map[string]any
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &g)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Groceries", "currency": "BOB"}, nil, &out)
+	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "BOB"}, nil, &out); st != 200 || out["category_id"] != nil {
+		t.Fatalf("jev down %d %+v", st, out)
+	}
+}

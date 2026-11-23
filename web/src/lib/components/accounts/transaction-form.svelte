@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createTransaction } from '#lib/api/accounts.js';
+	import { suggestCategory } from '#lib/api/suggest.js';
 	import type { Account } from '#lib/api/types.js';
 	import DateInput from '#lib/components/date-input.svelte';
 	import FieldSelect from '#lib/components/field-select.svelte';
@@ -9,7 +10,9 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { today } from '#lib/money.js';
 	import { attempt } from '#lib/notify.js';
+	import { toast } from 'svelte-sonner';
 	import { budget } from '#lib/state/budget.svelte.js';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 
 	// A typed transaction on one account. Outflows need a category; inflows go
 	// to Ready to Assign unless a category is picked.
@@ -30,6 +33,18 @@
 	$effect(() => {
 		if (categoryId && !items.some((i) => i.value === categoryId)) categoryId = '';
 	});
+
+	// Jev only fills in the category from the payee; nothing saves until Save.
+	let suggesting = $state(false);
+	async function suggest() {
+		suggesting = true;
+		const res = await attempt(() => suggestCategory(payee, account.currency));
+		suggesting = false;
+		if (!res) return;
+		const id = res.category_id == null ? '' : String(res.category_id);
+		if (id && items.some((i) => i.value === id)) categoryId = id;
+		else toast('No suggestion for this payee');
+	}
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -54,6 +69,10 @@
 
 <form class="grid gap-4 sm:grid-cols-3 sm:items-end" onsubmit={submit}>
 	<div class="grid gap-2">
+		<Label for="txn-payee">Payee</Label>
+		<Input id="txn-payee" bind:value={payee} />
+	</div>
+	<div class="grid gap-2">
 		<Label for="txn-direction">Type</Label>
 		<FieldSelect
 			id="txn-direction"
@@ -66,7 +85,20 @@
 	</div>
 	<div class="grid gap-2">
 		<Label for="txn-category">Category</Label>
-		<FieldSelect id="txn-category" bind:value={categoryId} {items} />
+		<div class="flex gap-2">
+			<div class="min-w-0 flex-1"><FieldSelect id="txn-category" bind:value={categoryId} {items} /></div>
+			<Button
+				type="button"
+				variant="outline"
+				aria-label="Suggest category"
+				title="Suggest a category from the payee"
+				disabled={!payee.trim() || suggesting}
+				onclick={suggest}
+			>
+				<Sparkles class="size-4" aria-hidden="true" />
+				<span class="hidden sm:inline">Suggest</span>
+			</Button>
+		</div>
 	</div>
 	<div class="grid gap-2">
 		<Label for="txn-amount">Amount ({account.currency})</Label>
@@ -75,10 +107,6 @@
 	<div class="grid gap-2">
 		<Label for="txn-date">Date</Label>
 		<DateInput id="txn-date" bind:value={date} />
-	</div>
-	<div class="grid gap-2">
-		<Label for="txn-payee">Payee</Label>
-		<Input id="txn-payee" bind:value={payee} />
 	</div>
 	<Button type="submit" disabled={!amount || amount <= 0 || !categoryId}>Save transaction</Button>
 </form>

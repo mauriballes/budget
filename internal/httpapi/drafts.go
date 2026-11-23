@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/mauriballes/budget/internal/auth"
+	"github.com/mauriballes/budget/internal/money"
 	"github.com/mauriballes/budget/internal/notes"
 )
 
@@ -30,28 +32,8 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 		}
 	}
 	var suggested *int64
-	if s.Classifier != nil && perr == nil {
-		cats, err := s.Ledger.ListCategories(u.ID)
-		if err == nil && len(cats) > 0 {
-			criteria := map[string]string{}
-			byName := map[string]int64{}
-			for _, c := range cats {
-				if c.Hidden || (cur != nil && c.Currency != *cur) {
-					continue
-				}
-				label := fmt.Sprintf("%s (%s)", c.Name, c.Currency)
-				criteria[label] = c.Name + " expenses in " + c.Currency
-				byName[label] = c.ID
-				byName[c.Name] = c.ID
-			}
-			if len(criteria) > 0 {
-				if choice, err := s.Classifier.Classify(body.Text, criteria); err == nil {
-					if id, ok := byName[choice]; ok {
-						suggested = &id
-					}
-				}
-			}
-		}
+	if perr == nil {
+		suggested = s.suggest(u.ID, body.Text, cur)
 	}
 	d, err := s.Ledger.InsertDraft(u.ID, body.Text, amount, cur, body.AccountID, suggested, perr)
 	if err != nil {
@@ -100,4 +82,61 @@ func (s *Server) deleteDraft(w http.ResponseWriter, r *http.Request, u *auth.Use
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// suggest asks Jev which of the user's categories fits text. Only that user's
+// visible categories are offered, and only in currency when it is known.
+// Jev being down or unsure yields nil; it never writes anything.
+func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
+	if s.Classifier == nil {
+		return nil
+	}
+	cats, err := s.Ledger.ListCategories(userID)
+	if err != nil {
+		return nil
+	}
+	criteria := map[string]string{}
+	byName := map[string]int64{}
+	for _, c := range cats {
+		if c.Hidden || (currency != nil && c.Currency != *currency) {
+			continue
+		}
+		label := fmt.Sprintf("%s (%s)", c.Name, c.Currency)
+		criteria[label] = c.Name + " expenses in " + c.Currency
+		byName[label] = c.ID
+		byName[c.Name] = c.ID
+	}
+	if len(criteria) == 0 {
+		return nil
+	}
+	choice, err := s.Classifier.Classify(text, criteria)
+	if err != nil {
+		return nil
+	}
+	if id, ok := byName[choice]; ok {
+		return &id
+	}
+	return nil
+}
+
+func (s *Server) suggestCategory(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	var body struct {
+		Text     string `json:"text"`
+		Currency string `json:"currency"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, err)
+		return
+	}
+	cur, err := money.ParseCurrency(body.Currency)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if strings.TrimSpace(body.Text) == "" {
+		writeErr(w, fmt.Errorf("text is required"))
+		return
+	}
+	c := string(cur)
+	writeJSON(w, http.StatusOK, map[string]*int64{"category_id": s.suggest(u.ID, body.Text, &c)})
 }
