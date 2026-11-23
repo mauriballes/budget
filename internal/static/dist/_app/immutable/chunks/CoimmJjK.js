@@ -1,0 +1,1 @@
+import{n as e}from"./DV8PUM1G.js";async function t(t,n){try{let r=await t();return n&&e.success(n),r}catch(t){e.error(t instanceof Error?t.message:String(t));return}}export{t};

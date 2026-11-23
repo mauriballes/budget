@@ -71,4 +71,36 @@ test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }
 	await expect(list).toContainText(/Video\s*USD/);
 	await page.goto('/');
 	await expect(available(page, 'Video')).toHaveText('15.99');
+
+	// Hiding: an empty hidden category leaves the plan until Show hidden is on;
+	// a hidden category that still holds money stays in sight.
+	await page.goto('/settings');
+	await choose(page, 'Group', 'Monthly');
+	await page.getByLabel('Category name').fill('Old');
+	await choose(page, 'Currency', 'BOB');
+	await page.getByRole('button', { name: 'Add category' }).click();
+	await list.getByRole('button', { name: 'Hide Old' }).click();
+	await expect(list.getByRole('button', { name: 'Unhide Old' })).toBeVisible();
+	await list.getByRole('button', { name: 'Hide Video' }).click();
+	await expect(list.getByRole('button', { name: 'Unhide Video' })).toBeVisible();
+	await page.goto('/');
+	await expect(page.getByRole('row', { name: 'Video' })).toContainText('Hidden');
+	await expect(page.getByRole('row', { name: 'Old' })).toHaveCount(0);
+	await page.getByRole('switch', { name: 'Show hidden' }).click();
+	await expect(page.getByRole('row', { name: 'Old' })).toContainText('Hidden');
+	await page.getByRole('switch', { name: 'Show hidden' }).click();
+	await expect(page.getByRole('row', { name: 'Old' })).toHaveCount(0);
+
+	// Collapsing a group folds its rows away, shows its totals, and survives a reload.
+	const monthly = page.getByRole('button', { name: /^Monthly/ });
+	await expect(monthly).toHaveAttribute('aria-expanded', 'true');
+	await monthly.click();
+	await expect(page.getByRole('row', { name: 'Groceries' })).toHaveCount(0);
+	await expect(monthly).toContainText('400.00 BOB');
+	await expect(monthly).toContainText('15.99 USD');
+	await page.reload();
+	await expect(monthly).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.getByRole('row', { name: 'Groceries' })).toHaveCount(0);
+	await monthly.click();
+	await expect(available(page, 'Groceries')).toHaveText('400.00');
 });

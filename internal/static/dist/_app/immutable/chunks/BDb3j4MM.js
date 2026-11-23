@@ -1,1 +1,0 @@
-import{n as e}from"./UFATt2bG.js";async function t(t,n){try{let r=await t();return n&&e.success(n),r}catch(t){e.error(t instanceof Error?t.message:String(t));return}}export{t};
