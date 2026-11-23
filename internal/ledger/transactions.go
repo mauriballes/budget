@@ -52,7 +52,7 @@ func (s *Store) AddTransaction(userID int64, t Transaction) (*Transaction, error
 			return nil, fmt.Errorf("category currency must match account")
 		}
 	}
-	res, err := s.DB.Exec(
+	res, err := s.db().Exec(
 		`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		userID, t.AccountID, t.CategoryID, t.Amount, t.Currency, t.Date, t.Payee, t.Memo, t.Kind, now(),
@@ -68,7 +68,7 @@ func (s *Store) ListTransactions(userID, accountID int64) ([]Transaction, error)
 	if _, err := s.GetAccount(userID, accountID); err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.Query(
+	rows, err := s.db().Query(
 		`SELECT id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id
 		 FROM transactions WHERE user_id = ? AND account_id = ? ORDER BY date, id`,
 		userID, accountID,
@@ -116,33 +116,28 @@ func (s *Store) Transfer(userID, fromID, toID int64, amount int64, date, memo st
 	if date == "" {
 		date = time.Now().In(laPaz()).Format("2006-01-02")
 	}
-	tx, err := s.DB.Begin()
-	if err != nil {
+	return s.InTx(func(s *Store) error {
+		res, err := s.db().Exec(
+			`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
+			 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?)`,
+			userID, fromID, -amount, from.Currency, date, to.Name, memo, now(),
+		)
+		if err != nil {
+			return err
+		}
+		id1, _ := res.LastInsertId()
+		res, err = s.db().Exec(
+			`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id, created_at)
+			 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?, ?)`,
+			userID, toID, amount, to.Currency, date, from.Name, memo, id1, now(),
+		)
+		if err != nil {
+			return err
+		}
+		id2, _ := res.LastInsertId()
+		_, err = s.db().Exec(`UPDATE transactions SET transfer_id = ? WHERE id = ? AND user_id = ?`, id2, id1, userID)
 		return err
-	}
-	defer tx.Rollback()
-	res, err := tx.Exec(
-		`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
-		 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?)`,
-		userID, fromID, -amount, from.Currency, date, to.Name, memo, now(),
-	)
-	if err != nil {
-		return err
-	}
-	id1, _ := res.LastInsertId()
-	res, err = tx.Exec(
-		`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id, created_at)
-		 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?, ?)`,
-		userID, toID, amount, to.Currency, date, from.Name, memo, id1, now(),
-	)
-	if err != nil {
-		return err
-	}
-	id2, _ := res.LastInsertId()
-	if _, err := tx.Exec(`UPDATE transactions SET transfer_id = ? WHERE id = ? AND user_id = ?`, id2, id1, userID); err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
 
 func (s *Store) Reconcile(userID, accountID int64, target int64, date string) error {
@@ -157,7 +152,7 @@ func (s *Store) Reconcile(userID, accountID int64, target int64, date string) er
 	if date == "" {
 		date = time.Now().In(laPaz()).Format("2006-01-02")
 	}
-	_, err = s.DB.Exec(
+	_, err = s.db().Exec(
 		`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 		 VALUES (?, ?, NULL, ?, ?, ?, '', 'Reconciliation', 'adjustment', ?)`,
 		userID, accountID, diff, acct.Currency, date, now(),

@@ -54,7 +54,7 @@ func (s *Store) Plan(userID int64, month string) (*Plan, error) {
 }
 
 func (s *Store) groups(userID int64) ([]Group, error) {
-	rows, err := s.DB.Query(`SELECT id, name FROM category_groups WHERE user_id = ? ORDER BY sort, id`, userID)
+	rows, err := s.db().Query(`SELECT id, name FROM category_groups WHERE user_id = ? ORDER BY sort, id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (s *Store) groups(userID int64) ([]Group, error) {
 }
 
 func (s *Store) rtaInto(userID int64, rta map[string]int64) error {
-	rows, err := s.DB.Query(
+	rows, err := s.db().Query(
 		`SELECT currency, COALESCE(SUM(amount), 0) FROM transactions
 		 WHERE user_id = ? AND category_id IS NULL AND kind != 'transfer'
 		 GROUP BY currency`, userID,
@@ -111,7 +111,7 @@ func (s *Store) rtaInto(userID int64, rta map[string]int64) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	rows2, err := s.DB.Query(
+	rows2, err := s.db().Query(
 		`SELECT c.currency, COALESCE(SUM(a.amount), 0)
 		 FROM assignments a JOIN categories c ON c.id = a.category_id
 		 WHERE a.user_id = ? GROUP BY c.currency`, userID,
@@ -133,7 +133,7 @@ func (s *Store) rtaInto(userID int64, rta map[string]int64) error {
 
 func (s *Store) assignedInMonth(userID, categoryID int64, month string) (int64, error) {
 	var n sql.NullInt64
-	err := s.DB.QueryRow(
+	err := s.db().QueryRow(
 		`SELECT COALESCE(SUM(amount), 0) FROM assignments WHERE user_id = ? AND category_id = ? AND month = ?`,
 		userID, categoryID, month,
 	).Scan(&n)
@@ -142,7 +142,7 @@ func (s *Store) assignedInMonth(userID, categoryID int64, month string) (int64, 
 
 func (s *Store) activityInMonth(userID, categoryID int64, month string) (int64, error) {
 	var n sql.NullInt64
-	err := s.DB.QueryRow(
+	err := s.db().QueryRow(
 		`SELECT COALESCE(SUM(amount), 0) FROM transactions
 		 WHERE user_id = ? AND category_id = ? AND date >= ? AND date <= ?`,
 		userID, categoryID, month+"-01", monthEnd(month),
@@ -153,13 +153,13 @@ func (s *Store) activityInMonth(userID, categoryID int64, month string) (int64, 
 func (s *Store) categoryAvailable(userID, categoryID int64, month string) (int64, error) {
 	end := monthEnd(month)
 	var assigned, activity sql.NullInt64
-	if err := s.DB.QueryRow(
+	if err := s.db().QueryRow(
 		`SELECT COALESCE(SUM(amount), 0) FROM assignments WHERE user_id = ? AND category_id = ? AND month <= ?`,
 		userID, categoryID, month,
 	).Scan(&assigned); err != nil {
 		return 0, err
 	}
-	if err := s.DB.QueryRow(
+	if err := s.db().QueryRow(
 		`SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND category_id = ? AND date <= ?`,
 		userID, categoryID, end,
 	).Scan(&activity); err != nil {

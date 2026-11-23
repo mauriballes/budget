@@ -27,7 +27,7 @@ type Category struct {
 }
 
 func (s *Store) CreateGroup(userID int64, name string) (*Group, error) {
-	res, err := s.DB.Exec(`INSERT INTO category_groups (user_id, name, sort) VALUES (?, ?, 0)`, userID, name)
+	res, err := s.db().Exec(`INSERT INTO category_groups (user_id, name, sort) VALUES (?, ?, 0)`, userID, name)
 	if err != nil {
 		return nil, err
 	}
@@ -41,14 +41,14 @@ func (s *Store) CreateCategory(userID, groupID int64, name, currency string) (*C
 		return nil, err
 	}
 	var gid int64
-	err = s.DB.QueryRow(`SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, groupID, userID).Scan(&gid)
+	err = s.db().QueryRow(`SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, groupID, userID).Scan(&gid)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
-	res, err := s.DB.Exec(
+	res, err := s.db().Exec(
 		`INSERT INTO categories (user_id, group_id, name, currency, sort) VALUES (?, ?, ?, ?, 0)`,
 		userID, groupID, name, string(c),
 	)
@@ -61,7 +61,7 @@ func (s *Store) CreateCategory(userID, groupID int64, name, currency string) (*C
 
 func (s *Store) GetCategory(userID, id int64) (*Category, error) {
 	var c Category
-	err := s.DB.QueryRow(
+	err := s.db().QueryRow(
 		`SELECT id, group_id, name, currency, hidden FROM categories WHERE id = ? AND user_id = ?`, id, userID,
 	).Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden)
 	if err != nil {
@@ -74,7 +74,7 @@ func (s *Store) GetCategory(userID, id int64) (*Category, error) {
 }
 
 func (s *Store) ListCategories(userID int64) ([]Category, error) {
-	rows, err := s.DB.Query(`SELECT id, group_id, name, currency, hidden FROM categories WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := s.db().Query(`SELECT id, group_id, name, currency, hidden FROM categories WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,12 +100,10 @@ func (s *Store) Assign(userID, categoryID int64, month string, amount int64) err
 	if _, err := s.GetCategory(userID, categoryID); err != nil {
 		return err
 	}
-	return insertAssignment(s.DB, userID, categoryID, month, amount)
+	return insertAssignment(s.db(), userID, categoryID, month, amount)
 }
 
-func insertAssignment(db interface {
-	Exec(string, ...any) (sql.Result, error)
-}, userID, categoryID int64, month string, amount int64) error {
+func insertAssignment(db querier, userID, categoryID int64, month string, amount int64) error {
 	_, err := db.Exec(
 		`INSERT INTO assignments (user_id, category_id, month, amount, created_at) VALUES (?, ?, ?, ?, ?)`,
 		userID, categoryID, month, amount, now(),
@@ -136,18 +134,12 @@ func (s *Store) Cover(userID, fromID, toID int64, month string, amount int64) er
 	if from.Currency != to.Currency {
 		return fmt.Errorf("cover must be same currency")
 	}
-	tx, err := s.DB.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := insertAssignment(tx, userID, fromID, month, -amount); err != nil {
-		return err
-	}
-	if err := insertAssignment(tx, userID, toID, month, amount); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.InTx(func(s *Store) error {
+		if err := insertAssignment(s.db(), userID, fromID, month, -amount); err != nil {
+			return err
+		}
+		return insertAssignment(s.db(), userID, toID, month, amount)
+	})
 }
 
 // RenameGroup changes a group's name.
@@ -156,7 +148,7 @@ func (s *Store) RenameGroup(userID, groupID int64, name string) (*Group, error) 
 	if name == "" {
 		return nil, fmt.Errorf("name is required")
 	}
-	res, err := s.DB.Exec(`UPDATE category_groups SET name = ? WHERE id = ? AND user_id = ?`, name, groupID, userID)
+	res, err := s.db().Exec(`UPDATE category_groups SET name = ? WHERE id = ? AND user_id = ?`, name, groupID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -178,13 +170,13 @@ func (s *Store) UpdateCategory(userID, categoryID, groupID int64, name string) (
 		return nil, err
 	}
 	var gid int64
-	if err := s.DB.QueryRow(`SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, groupID, userID).Scan(&gid); err != nil {
+	if err := s.db().QueryRow(`SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, groupID, userID).Scan(&gid); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
-	if _, err := s.DB.Exec(
+	if _, err := s.db().Exec(
 		`UPDATE categories SET name = ?, group_id = ? WHERE id = ? AND user_id = ?`, name, groupID, categoryID, userID,
 	); err != nil {
 		return nil, err
@@ -196,7 +188,7 @@ func (s *Store) UpdateCategory(userID, categoryID, groupID int64, name string) (
 // SetCategoryHidden hides or unhides a category. Hiding only changes what is
 // shown and offered; the category's money and history stay.
 func (s *Store) SetCategoryHidden(userID, categoryID int64, hidden bool) error {
-	res, err := s.DB.Exec(`UPDATE categories SET hidden = ? WHERE id = ? AND user_id = ?`, hidden, categoryID, userID)
+	res, err := s.db().Exec(`UPDATE categories SET hidden = ? WHERE id = ? AND user_id = ?`, hidden, categoryID, userID)
 	if err != nil {
 		return err
 	}

@@ -29,36 +29,34 @@ func (s *Store) CreateAccount(userID int64, name, typ, currency string, starting
 	if date == "" {
 		date = time.Now().In(laPaz()).Format("2006-01-02")
 	}
-	tx, err := s.DB.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	res, err := tx.Exec(
-		`INSERT INTO accounts (user_id, name, type, currency, created_at) VALUES (?, ?, ?, ?, ?)`,
-		userID, name, typ, string(c), now(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	id, _ := res.LastInsertId()
-	if starting != 0 {
-		if _, err := tx.Exec(
+	var id int64
+	err = s.InTx(func(s *Store) error {
+		res, err := s.db().Exec(
+			`INSERT INTO accounts (user_id, name, type, currency, created_at) VALUES (?, ?, ?, ?, ?)`,
+			userID, name, typ, string(c), now(),
+		)
+		if err != nil {
+			return err
+		}
+		id, _ = res.LastInsertId()
+		if starting == 0 {
+			return nil
+		}
+		_, err = s.db().Exec(
 			`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 			 VALUES (?, ?, NULL, ?, ?, ?, '', 'Starting balance', 'inflow', ?)`,
 			userID, id, starting, string(c), date, now(),
-		); err != nil {
-			return nil, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
+		)
+		return err
+	})
+	if err != nil {
 		return nil, err
 	}
 	return &Account{ID: id, Name: name, Type: typ, Currency: string(c), Balance: starting}, nil
 }
 
 func (s *Store) ListAccounts(userID int64) ([]Account, error) {
-	rows, err := s.DB.Query(`SELECT id, name, type, currency, closed FROM accounts WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := s.db().Query(`SELECT id, name, type, currency, closed FROM accounts WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +86,7 @@ func (s *Store) ListAccounts(userID int64) ([]Account, error) {
 
 func (s *Store) accountBalance(userID, accountID int64) (int64, error) {
 	var n sql.NullInt64
-	err := s.DB.QueryRow(
+	err := s.db().QueryRow(
 		`SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND account_id = ?`,
 		userID, accountID,
 	).Scan(&n)
@@ -97,7 +95,7 @@ func (s *Store) accountBalance(userID, accountID int64) (int64, error) {
 
 func (s *Store) GetAccount(userID, id int64) (*Account, error) {
 	var a Account
-	err := s.DB.QueryRow(
+	err := s.db().QueryRow(
 		`SELECT id, name, type, currency, closed FROM accounts WHERE id = ? AND user_id = ?`, id, userID,
 	).Scan(&a.ID, &a.Name, &a.Type, &a.Currency, &a.Closed)
 	if err != nil {
@@ -120,7 +118,7 @@ func (s *Store) SetAccountClosed(userID, accountID int64, closed bool) (*Account
 	if closed && a.Balance != 0 {
 		return nil, fmt.Errorf("only an account with a zero balance can be closed")
 	}
-	if _, err := s.DB.Exec(`UPDATE accounts SET closed = ? WHERE id = ? AND user_id = ?`, closed, accountID, userID); err != nil {
+	if _, err := s.db().Exec(`UPDATE accounts SET closed = ? WHERE id = ? AND user_id = ?`, closed, accountID, userID); err != nil {
 		return nil, err
 	}
 	a.Closed = closed

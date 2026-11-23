@@ -26,7 +26,7 @@ func (s *Store) InsertDraft(userID int64, raw string, amount *int64, currency *s
 		}
 	}
 	nows := now()
-	res, err := s.DB.Exec(
+	res, err := s.db().Exec(
 		`INSERT INTO drafts (user_id, raw_text, amount, currency, account_id, suggested_category_id, parse_error, status, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
 		userID, raw, amount, currency, accountID, suggested, parseErr, nows,
@@ -43,7 +43,7 @@ func (s *Store) GetDraft(userID, id int64) (*Draft, error) {
 	var amount sql.NullInt64
 	var cur, perr sql.NullString
 	var acct, sug sql.NullInt64
-	err := s.DB.QueryRow(
+	err := s.db().QueryRow(
 		`SELECT id, raw_text, amount, currency, account_id, suggested_category_id, parse_error, status, created_at
 		 FROM drafts WHERE id = ? AND user_id = ?`, id, userID,
 	).Scan(&d.ID, &d.RawText, &amount, &cur, &acct, &sug, &perr, &d.Status, &d.CreatedAt)
@@ -72,7 +72,7 @@ func (s *Store) GetDraft(userID, id int64) (*Draft, error) {
 }
 
 func (s *Store) ListDrafts(userID int64) ([]Draft, error) {
-	rows, err := s.DB.Query(
+	rows, err := s.db().Query(
 		`SELECT id FROM drafts WHERE user_id = ? AND status = 'pending' ORDER BY id`, userID,
 	)
 	if err != nil {
@@ -102,7 +102,7 @@ func (s *Store) ListDrafts(userID int64) ([]Draft, error) {
 }
 
 func (s *Store) DeleteDraft(userID, id int64) error {
-	res, err := s.DB.Exec(`DELETE FROM drafts WHERE id = ? AND user_id = ? AND status = 'pending'`, id, userID)
+	res, err := s.db().Exec(`DELETE FROM drafts WHERE id = ? AND user_id = ? AND status = 'pending'`, id, userID)
 	if err != nil {
 		return err
 	}
@@ -146,10 +146,10 @@ func (s *Store) ConfirmDraft(userID, draftID, accountID, categoryID, amount int6
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.DB.Exec(`UPDATE drafts SET status = 'posted' WHERE id = ? AND user_id = ?`, draftID, userID); err != nil {
+	if _, err := s.db().Exec(`UPDATE drafts SET status = 'posted' WHERE id = ? AND user_id = ?`, draftID, userID); err != nil {
 		return nil, err
 	}
-	if _, err := s.DB.Exec(`UPDATE transactions SET draft_id = ? WHERE id = ? AND user_id = ?`, draftID, t.ID, userID); err != nil {
+	if _, err := s.db().Exec(`UPDATE transactions SET draft_id = ? WHERE id = ? AND user_id = ?`, draftID, t.ID, userID); err != nil {
 		return nil, err
 	}
 	month := date[:7]
