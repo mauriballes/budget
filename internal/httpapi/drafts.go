@@ -97,14 +97,23 @@ func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
 	}
 	criteria := map[string]string{}
 	byName := map[string]int64{}
+	// Two categories can share a name (and currency); an answer naming either
+	// is ambiguous, so it suggests nothing rather than guessing.
+	ambiguous := map[string]bool{}
+	add := func(key string, id int64) {
+		if old, ok := byName[key]; ok && old != id {
+			ambiguous[key] = true
+		}
+		byName[key] = id
+	}
 	for _, c := range cats {
 		if c.Hidden || (currency != nil && c.Currency != *currency) {
 			continue
 		}
 		label := fmt.Sprintf("%s (%s)", c.Name, c.Currency)
 		criteria[label] = c.Name + " expenses in " + c.Currency
-		byName[label] = c.ID
-		byName[c.Name] = c.ID
+		add(label, c.ID)
+		add(c.Name, c.ID)
 	}
 	if len(criteria) == 0 {
 		return nil
@@ -113,7 +122,7 @@ func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
 	if err != nil {
 		return nil
 	}
-	if id, ok := byName[choice]; ok {
+	if id, ok := byName[choice]; ok && !ambiguous[choice] {
 		return &id
 	}
 	return nil

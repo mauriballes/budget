@@ -969,3 +969,26 @@ func TestSuggestWhenJevIsDown(t *testing.T) {
 		t.Fatalf("jev down %d %+v", st, out)
 	}
 }
+
+// Two visible BOB categories named Groceries: Jev's answer cannot say which,
+// so nothing is suggested instead of silently picking one.
+func TestSuggestAmbiguousNameSuggestsNothing(t *testing.T) {
+	var offered []string
+	ts := setupClassifier(t, recorder{choice: "Groceries (BOB)", offered: &offered})
+	c := loginAdmin(t, ts)
+	var g1, g2, out map[string]any
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Home"}, nil, &g1)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Office"}, nil, &g2)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g1["id"], "name": "Groceries", "currency": "BOB"}, nil, &out)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g2["id"], "name": "Groceries", "currency": "BOB"}, nil, &out)
+	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "BOB"}, nil, &out); st != 200 || out["category_id"] != nil {
+		t.Fatalf("ambiguous suggest %d %+v", st, out)
+	}
+	// The notes door shares the same lookup.
+	var tok, draft map[string]any
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	c.json("POST", "/v1/notes", map[string]string{"text": "groceries 5 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft)
+	if draft["suggested_category_id"] != nil {
+		t.Fatalf("note got an ambiguous suggestion: %+v", draft)
+	}
+}

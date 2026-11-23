@@ -35,12 +35,17 @@
 	});
 
 	// Jev only fills in the category from the payee; nothing saves until Save.
+	// A late answer is dropped if the payee or category changed meanwhile, or a save happened.
 	let suggesting = $state(false);
+	let request = 0;
 	async function suggest() {
+		const mine = ++request;
+		const asked = { payee, categoryId };
 		suggesting = true;
-		const res = await attempt(() => suggestCategory(payee, account.currency));
+		const res = await attempt(() => suggestCategory(asked.payee, account.currency));
+		if (mine !== request) return;
 		suggesting = false;
-		if (!res) return;
+		if (!res || payee !== asked.payee || categoryId !== asked.categoryId) return;
 		const id = res.category_id == null ? '' : String(res.category_id);
 		if (id && items.some((i) => i.value === id)) categoryId = id;
 		else toast('No suggestion for this payee');
@@ -63,6 +68,8 @@
 		if (ok === undefined) return;
 		amount = null;
 		payee = '';
+		request++;
+		suggesting = false;
 		onsaved();
 	}
 </script>
