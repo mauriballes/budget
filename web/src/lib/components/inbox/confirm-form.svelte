@@ -2,11 +2,11 @@
 	import { untrack } from 'svelte';
 	import { confirmDraft, dismissDraft } from '#lib/api/drafts.js';
 	import type { ConfirmResult, Draft } from '#lib/api/types.js';
+	import DateInput from '#lib/components/date-input.svelte';
 	import FieldSelect from '#lib/components/field-select.svelte';
 	import MoneyInput from '#lib/components/money-input.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { formatMoney, today } from '#lib/money.js';
 	import { attempt } from '#lib/notify.js';
@@ -104,7 +104,7 @@
 		</div>
 		<div class="grid gap-2">
 			<Label for="confirm-date">Date</Label>
-			<Input id="confirm-date" type="date" bind:value={date} required />
+			<DateInput id="confirm-date" bind:value={date} />
 		</div>
 	</div>
 

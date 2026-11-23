@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createTransaction } from '#lib/api/accounts.js';
 	import type { Account } from '#lib/api/types.js';
+	import DateInput from '#lib/components/date-input.svelte';
 	import FieldSelect from '#lib/components/field-select.svelte';
 	import MoneyInput from '#lib/components/money-input.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -73,7 +74,7 @@
 	</div>
 	<div class="grid gap-2">
 		<Label for="txn-date">Date</Label>
-		<Input id="txn-date" type="date" bind:value={date} required />
+		<DateInput id="txn-date" bind:value={date} />
 	</div>
 	<div class="grid gap-2">
 		<Label for="txn-payee">Payee</Label>

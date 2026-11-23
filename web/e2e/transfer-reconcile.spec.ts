@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choose, seed, signInNewUser } from './helpers';
+import { choose, MONTH, seed, signInNewUser } from './helpers';
 
 // Journey 5: same-currency transfer, then reconcile an account to its real balance.
 
@@ -39,4 +39,16 @@ test('transfer between BOB accounts and reconcile the wallet', async ({ page }) 
 	await expect(page.getByText('320.00 BOB').first()).toBeVisible();
 	// The 30.00 difference comes out of Ready to Assign, not a category.
 	await expect(rtaBob).toContainText('2,070.00 BOB');
+
+	// The date field is a calendar: picking the 1st saves that day, not today.
+	await choose(page, 'Type', 'Inflow (income)');
+	await choose(page, 'Category', 'Ready to Assign (BOB)');
+	await page.getByLabel('Amount (BOB)').fill('5');
+	await page.getByLabel('Payee').fill('Tip jar');
+	await page.getByRole('button', { name: 'Date' }).click();
+	const calendar = page.getByRole('application', { name: /Date picker/ });
+	await calendar.getByText('1', { exact: true }).first().click();
+	await expect(calendar).toHaveCount(0);
+	await page.getByRole('button', { name: 'Save transaction' }).click();
+	await expect(page.getByRole('row').filter({ hasText: 'Tip jar' })).toContainText(`${MONTH}-01`);
 });
