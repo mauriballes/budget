@@ -32,7 +32,7 @@
 	}
 </script>
 
-<div class="flex h-full flex-col gap-6 p-4">
+<div class="flex h-full flex-col gap-6 overflow-y-auto p-4">
 	<div>
 		<div class="text-lg font-semibold">Budget</div>
 		<div class="text-muted-foreground truncate text-sm">{session.user?.email}</div>

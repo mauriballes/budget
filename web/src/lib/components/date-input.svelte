@@ -33,13 +33,19 @@
 <Popover.Root bind:open>
 	<Popover.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} {id} variant="outline" class="bg-background justify-start font-normal">
+			<!-- The <Label for> names the button; the chosen day is its description. -->
+			<Button {...props} {id} variant="outline" class="bg-background justify-start font-normal" aria-describedby="{id}-value">
 				<CalendarIcon class="size-4" aria-hidden="true" />
-				{label}
+				<span id="{id}-value">{label}</span>
 			</Button>
 		{/snippet}
 	</Popover.Trigger>
-	<Popover.Content class="w-auto p-0" align="start">
+	<!-- On short phones the calendar scrolls inside the space left on screen. -->
+	<Popover.Content
+		class="max-h-(--bits-popover-content-available-height) w-auto overflow-y-auto p-0"
+		align="start"
+		collisionPadding={8}
+	>
 		<Calendar type="single" value={selected} onValueChange={pick} calendarLabel="Date picker" initialFocus />
 	</Popover.Content>
 </Popover.Root>
