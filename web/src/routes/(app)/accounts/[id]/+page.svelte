@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { listTransactions } from '#lib/api/accounts.js';
+	import { listTransactions, setAccountClosed } from '#lib/api/accounts.js';
 	import type { Transaction } from '#lib/api/types.js';
 	import ReconcileForm from '#lib/components/accounts/reconcile-form.svelte';
 	import RegisterTable from '#lib/components/accounts/register-table.svelte';
 	import TransactionForm from '#lib/components/accounts/transaction-form.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatMoney } from '#lib/money.js';
 	import { attempt } from '#lib/notify.js';
@@ -28,6 +30,14 @@
 	async function saved() {
 		await Promise.all([load(), attempt(() => budget.refresh())]);
 	}
+
+	// Closing only hides the account from pickers; the API refuses a non-zero balance.
+	async function toggleClosed() {
+		if (!account) return;
+		const closed = !account.closed;
+		const ok = await attempt(() => setAccountClosed(id, closed), closed ? 'Account closed' : 'Account reopened');
+		if (ok) await attempt(() => budget.refresh());
+	}
 </script>
 
 <svelte:head><title>{account?.name ?? 'Account'} · Budget</title></svelte:head>
@@ -42,7 +52,15 @@
 					<span class="sr-only">Balance</span>{formatMoney(account.balance, account.currency)}
 				</p>
 			</div>
-			<p class="text-muted-foreground text-sm capitalize">{account.type} · {account.currency}</p>
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<p class="text-muted-foreground text-sm">
+					<span class="capitalize">{account.type}</span> · {account.currency}
+					{#if account.closed}<Badge variant="secondary" class="ml-1">Closed</Badge>{/if}
+				</p>
+				<Button size="sm" variant="outline" onclick={toggleClosed}>
+					{account.closed ? 'Reopen account' : 'Close account'}
+				</Button>
+			</div>
 		</div>
 
 		<Card.Root>

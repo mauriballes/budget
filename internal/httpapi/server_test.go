@@ -826,3 +826,74 @@ func TestChangePassword(t *testing.T) {
 		t.Fatalf("agent token broke after password change: %d", st)
 	}
 }
+
+func TestHideCategoryAndCloseAccount(t *testing.T) {
+	ts := setup(t) // Jev Fake always answers "Groceries (BOB)"
+	c := loginAdmin(t, ts)
+	var acct, empty, group, groc, fun, tok, out map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Main", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Old", "type": "cash", "currency": "BOB"}, nil, &empty)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Fun", "currency": "BOB"}, nil, &fun)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	grocPath := "/v1/categories/" + itoa(int64(groc["id"].(float64)))
+	funPath := "/v1/categories/" + itoa(int64(fun["id"].(float64)))
+	acctPath := "/v1/accounts/" + itoa(int64(acct["id"].(float64)))
+	emptyPath := "/v1/accounts/" + itoa(int64(empty["id"].(float64)))
+
+	other := newClient(t, ts.URL)
+	var u map[string]any
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	c.json("POST", "/v1/admin/users/"+itoa(int64(u["id"].(float64)))+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	if st := other.json("PATCH", grocPath, map[string]any{"hidden": true}, nil, &out); st != 404 {
+		t.Fatalf("other user hides my category: %d", st)
+	}
+	if st := other.json("PATCH", emptyPath, map[string]any{"closed": true}, nil, &out); st != 404 {
+		t.Fatalf("other user closes my account: %d", st)
+	}
+
+	// Hiding with only "hidden" keeps the name and group.
+	if st := c.json("PATCH", grocPath, map[string]any{"hidden": true}, nil, &out); st != 200 || out["hidden"] != true || out["name"] != "Groceries" {
+		t.Fatalf("hide %d %+v", st, out)
+	}
+	// Jev is never offered a hidden category, so its answer matches nothing.
+	var draft map[string]any
+	c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 50 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft)
+	if draft["suggested_category_id"] != nil {
+		t.Fatalf("hidden category suggested: %+v", draft)
+	}
+	// An overspend on Fun: hidden Groceries with nothing in it is not a cover source.
+	var res map[string]any
+	c.json("POST", "/v1/drafts/"+itoa(int64(draft["id"].(float64)))+"/confirm", map[string]any{"account_id": acct["id"], "category_id": fun["id"], "amount": 5000, "date": "2026-11-10"}, nil, &res)
+	if res["overspent"] != true {
+		t.Fatalf("confirm should overspend Fun: %+v", res)
+	}
+	if n := len(res["cover_candidates"].([]any)); n != 0 {
+		t.Fatalf("hidden empty category offered as cover: %+v", res["cover_candidates"])
+	}
+	// Unhide comes back.
+	if st := c.json("PATCH", grocPath, map[string]any{"hidden": false}, nil, &out); st != 200 || out["hidden"] != false {
+		t.Fatalf("unhide %d %+v", st, out)
+	}
+	if st := c.json("PATCH", funPath, map[string]any{"name": "Fun money", "group_id": group["id"]}, nil, &out); st != 200 || out["hidden"] != false {
+		t.Fatalf("rename still works %d %+v", st, out)
+	}
+
+	// Closing needs a zero balance; Main still holds money.
+	if st := c.json("PATCH", acctPath, map[string]any{"closed": true}, nil, &out); st != 400 {
+		t.Fatalf("closed an account with money: %d %+v", st, out)
+	}
+	if st := c.json("PATCH", emptyPath, map[string]any{"closed": true}, nil, &out); st != 200 || out["closed"] != true {
+		t.Fatalf("close %d %+v", st, out)
+	}
+	var accts []map[string]any
+	c.json("GET", "/v1/accounts", nil, nil, &accts)
+	if accts[0]["closed"] != false || accts[1]["closed"] != true {
+		t.Fatalf("accounts after close: %+v", accts)
+	}
+	if st := c.json("PATCH", emptyPath, map[string]any{"closed": false}, nil, &out); st != 200 || out["closed"] != false {
+		t.Fatalf("reopen %d %+v", st, out)
+	}
+}

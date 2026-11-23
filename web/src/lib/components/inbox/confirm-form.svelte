@@ -26,7 +26,7 @@
 	// Initial values come from the draft once; the page re-creates this form per draft.
 	const initial = untrack(() => ({
 		accountId: String(
-			draft.account_id ?? budget.accounts.find((a) => !draft.currency || a.currency === draft.currency)?.id ?? ''
+			draft.account_id ?? budget.accounts.find((a) => !a.closed && (!draft.currency || a.currency === draft.currency))?.id ?? ''
 		),
 		// Only Jev's suggestion preselects a category; otherwise the user must pick one.
 		categoryId: draft.suggested_category_id ? String(draft.suggested_category_id) : '',
@@ -35,7 +35,7 @@
 	let accountId = $state(initial.accountId);
 	const account = $derived(budget.accounts.find((a) => String(a.id) === accountId));
 	// A category only takes spending in its own currency.
-	const categories = $derived(budget.categories.filter((c) => !account || c.currency === account.currency));
+	const categories = $derived(budget.categories.filter((c) => !c.hidden && (!account || c.currency === account.currency)));
 	let categoryId = $state(initial.categoryId);
 	$effect(() => {
 		if (categoryId && !categories.some((c) => String(c.id) === categoryId)) categoryId = '';
@@ -82,7 +82,7 @@
 			<FieldSelect
 				id="confirm-account"
 				bind:value={accountId}
-				items={budget.accounts.map((a) => ({ value: String(a.id), label: `${a.name} (${a.currency})` }))}
+				items={budget.accounts.filter((a) => !a.closed).map((a) => ({ value: String(a.id), label: `${a.name} (${a.currency})` }))}
 			/>
 		</div>
 		<div class="grid gap-2">

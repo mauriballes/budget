@@ -20,6 +20,7 @@ type Category struct {
 	GroupID   int64  `json:"group_id"`
 	Name      string `json:"name"`
 	Currency  string `json:"currency"`
+	Hidden    bool   `json:"hidden"`
 	Assigned  int64  `json:"assigned"`
 	Activity  int64  `json:"activity"`
 	Available int64  `json:"available"`
@@ -61,8 +62,8 @@ func (s *Store) CreateCategory(userID, groupID int64, name, currency string) (*C
 func (s *Store) GetCategory(userID, id int64) (*Category, error) {
 	var c Category
 	err := s.DB.QueryRow(
-		`SELECT id, group_id, name, currency FROM categories WHERE id = ? AND user_id = ?`, id, userID,
-	).Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency)
+		`SELECT id, group_id, name, currency, hidden FROM categories WHERE id = ? AND user_id = ?`, id, userID,
+	).Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -73,7 +74,7 @@ func (s *Store) GetCategory(userID, id int64) (*Category, error) {
 }
 
 func (s *Store) ListCategories(userID int64) ([]Category, error) {
-	rows, err := s.DB.Query(`SELECT id, group_id, name, currency FROM categories WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := s.DB.Query(`SELECT id, group_id, name, currency, hidden FROM categories WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +82,7 @@ func (s *Store) ListCategories(userID int64) ([]Category, error) {
 	var out []Category
 	for rows.Next() {
 		var c Category
-		if err := rows.Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency); err != nil {
+		if err := rows.Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -190,4 +191,17 @@ func (s *Store) UpdateCategory(userID, categoryID, groupID int64, name string) (
 	}
 	c.Name, c.GroupID = name, groupID
 	return c, nil
+}
+
+// SetCategoryHidden hides or unhides a category. Hiding only changes what is
+// shown and offered; the category's money and history stay.
+func (s *Store) SetCategoryHidden(userID, categoryID int64, hidden bool) error {
+	res, err := s.DB.Exec(`UPDATE categories SET hidden = ? WHERE id = ? AND user_id = ?`, hidden, categoryID, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

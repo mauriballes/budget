@@ -15,7 +15,7 @@
 
 	const from = $derived(budget.accounts.find((a) => String(a.id) === fromId));
 	const targets = $derived(
-		budget.accounts.filter((a) => from && a.id !== from.id && a.currency === from.currency)
+		budget.accounts.filter((a) => from && !a.closed && a.id !== from.id && a.currency === from.currency)
 	);
 	$effect(() => {
 		if (toId && !targets.some((a) => String(a.id) === toId)) toId = '';
@@ -40,7 +40,7 @@
 		<FieldSelect
 			id="transfer-from"
 			bind:value={fromId}
-			items={budget.accounts.map((a) => ({ value: String(a.id), label: `${a.name} (${a.currency})` }))}
+			items={budget.accounts.filter((a) => !a.closed).map((a) => ({ value: String(a.id), label: `${a.name} (${a.currency})` }))}
 		/>
 	</div>
 	<div class="grid gap-2">

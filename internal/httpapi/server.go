@@ -38,6 +38,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /v1/accounts", s.requireUser(s.listAccounts))
 	mux.HandleFunc("POST /v1/accounts", s.requireUser(s.createAccount))
+	mux.HandleFunc("PATCH /v1/accounts/{id}", s.requireUser(s.updateAccount))
 	mux.HandleFunc("GET /v1/accounts/{id}/transactions", s.requireUser(s.listTxns))
 	mux.HandleFunc("POST /v1/accounts/{id}/reconcile", s.requireUser(s.reconcile))
 	mux.HandleFunc("POST /v1/transactions", s.requireUser(s.createTxn))

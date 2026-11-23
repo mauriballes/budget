@@ -1,4 +1,4 @@
-import { get, post } from './client';
+import { get, patch, post } from './client';
 import type { Account, AccountType, Currency, Transaction } from './types';
 
 export const listAccounts = () => get<Account[]>('/v1/accounts');
@@ -10,6 +10,9 @@ export const createAccount = (a: {
 	starting_balance: number;
 	date: string;
 }) => post<Account>('/v1/accounts', a);
+
+/** Only a zero-balance account can close; reopening always works. */
+export const setAccountClosed = (id: number, closed: boolean) => patch<Account>(`/v1/accounts/${id}`, { closed });
 
 export const listTransactions = (accountId: number) =>
 	get<Transaction[]>(`/v1/accounts/${accountId}/transactions`);

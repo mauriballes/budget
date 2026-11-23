@@ -19,6 +19,7 @@ export type Account = {
 	type: AccountType;
 	currency: Currency;
 	balance: number;
+	closed: boolean;
 };
 
 export type Category = {
@@ -26,6 +27,7 @@ export type Category = {
 	group_id: number;
 	name: string;
 	currency: Currency;
+	hidden: boolean;
 	assigned: number;
 	activity: number;
 	available: number;

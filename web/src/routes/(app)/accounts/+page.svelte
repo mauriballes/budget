@@ -7,10 +7,9 @@
 	import { formatMoney } from '#lib/money.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// A transfer needs two accounts in the same currency.
-	const canTransfer = $derived(
-		budget.accounts.some((a, i) => budget.accounts.some((b, j) => j !== i && b.currency === a.currency))
-	);
+	// A transfer needs two open accounts in the same currency.
+	const open = $derived(budget.accounts.filter((a) => !a.closed));
+	const canTransfer = $derived(open.some((a, i) => open.some((b, j) => j !== i && b.currency === a.currency)));
 
 	// Adding an account is rare: the form starts open only when there are none yet.
 	let adding = $state(false);

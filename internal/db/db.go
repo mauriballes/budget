@@ -145,4 +145,8 @@ CREATE INDEX idx_txn_user_cat_date ON transactions(user_id, category_id, date);
 CREATE INDEX idx_assign_user_cat_month ON assignments(user_id, category_id, month);
 CREATE INDEX idx_drafts_user_status ON drafts(user_id, status);
 `},
+	{2, `
+ALTER TABLE categories ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN closed INTEGER NOT NULL DEFAULT 0;
+`},
 }

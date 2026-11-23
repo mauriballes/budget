@@ -36,7 +36,7 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 			criteria := map[string]string{}
 			byName := map[string]int64{}
 			for _, c := range cats {
-				if cur != nil && c.Currency != *cur {
+				if c.Hidden || (cur != nil && c.Currency != *cur) {
 					continue
 				}
 				label := fmt.Sprintf("%s (%s)", c.Name, c.Currency)

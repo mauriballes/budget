@@ -21,7 +21,7 @@
 	let date = $state(today());
 	let payee = $state('');
 
-	const categories = $derived(budget.categories.filter((c) => c.currency === account.currency));
+	const categories = $derived(budget.categories.filter((c) => c.currency === account.currency && !c.hidden));
 	const items = $derived([
 		...(direction === 'inflow' ? [{ value: RTA, label: `Ready to Assign (${account.currency})` }] : []),
 		...categories.map((c) => ({ value: String(c.id), label: c.name }))

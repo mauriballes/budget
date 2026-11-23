@@ -15,6 +15,7 @@ type Account struct {
 	Type     string `json:"type"`
 	Currency string `json:"currency"`
 	Balance  int64  `json:"balance"`
+	Closed   bool   `json:"closed"`
 }
 
 func (s *Store) CreateAccount(userID int64, name, typ, currency string, starting int64, date string) (*Account, error) {
@@ -57,7 +58,7 @@ func (s *Store) CreateAccount(userID int64, name, typ, currency string, starting
 }
 
 func (s *Store) ListAccounts(userID int64) ([]Account, error) {
-	rows, err := s.DB.Query(`SELECT id, name, type, currency FROM accounts WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := s.DB.Query(`SELECT id, name, type, currency, closed FROM accounts WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +66,7 @@ func (s *Store) ListAccounts(userID int64) ([]Account, error) {
 	var out []Account
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.Name, &a.Type, &a.Currency); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Type, &a.Currency, &a.Closed); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -97,8 +98,8 @@ func (s *Store) accountBalance(userID, accountID int64) (int64, error) {
 func (s *Store) GetAccount(userID, id int64) (*Account, error) {
 	var a Account
 	err := s.DB.QueryRow(
-		`SELECT id, name, type, currency FROM accounts WHERE id = ? AND user_id = ?`, id, userID,
-	).Scan(&a.ID, &a.Name, &a.Type, &a.Currency)
+		`SELECT id, name, type, currency, closed FROM accounts WHERE id = ? AND user_id = ?`, id, userID,
+	).Scan(&a.ID, &a.Name, &a.Type, &a.Currency, &a.Closed)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -107,4 +108,21 @@ func (s *Store) GetAccount(userID, id int64) (*Account, error) {
 	}
 	a.Balance, err = s.accountBalance(userID, a.ID)
 	return &a, err
+}
+
+// SetAccountClosed closes or reopens an account. Like YNAB, only an account
+// with a zero balance can close; closing never moves money.
+func (s *Store) SetAccountClosed(userID, accountID int64, closed bool) (*Account, error) {
+	a, err := s.GetAccount(userID, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if closed && a.Balance != 0 {
+		return nil, fmt.Errorf("only an account with a zero balance can be closed")
+	}
+	if _, err := s.DB.Exec(`UPDATE accounts SET closed = ? WHERE id = ? AND user_id = ?`, closed, accountID, userID); err != nil {
+		return nil, err
+	}
+	a.Closed = closed
+	return a, nil
 }

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -35,6 +36,27 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request, u *auth.U
 		return
 	}
 	writeJSON(w, http.StatusCreated, a)
+}
+
+func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	var body struct {
+		Closed *bool `json:"closed"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if body.Closed == nil {
+		writeErr(w, fmt.Errorf("closed is required"))
+		return
+	}
+	a, err := s.Ledger.SetAccountClosed(u.ID, id, *body.Closed)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a)
 }
 
 func (s *Server) listTxns(w http.ResponseWriter, r *http.Request, u *auth.User) {

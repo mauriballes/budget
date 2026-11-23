@@ -190,6 +190,9 @@ func (s *Store) confirmView(userID int64, t *Transaction, categoryID int64, mont
 			if err != nil {
 				return nil, err
 			}
+			if c.Hidden && c.Available == 0 {
+				continue // the plan does not show it, so neither does cover
+			}
 			res.CoverCandidates = append(res.CoverCandidates, c)
 		}
 	}

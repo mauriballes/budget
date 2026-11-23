@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { renameGroup, updateCategory } from '#lib/api/categories.js';
+	import { renameGroup, setCategoryHidden, updateCategory } from '#lib/api/categories.js';
 	import type { Category, Group } from '#lib/api/types.js';
 	import FieldSelect from '#lib/components/field-select.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -38,6 +38,11 @@
 		if (!ok) return;
 		editing = null;
 		await attempt(() => budget.refresh());
+	}
+
+	async function toggleHidden(c: Category) {
+		const ok = await attempt(() => setCategoryHidden(c.id, !c.hidden), c.hidden ? 'Category unhidden' : 'Category hidden');
+		if (ok) await attempt(() => budget.refresh());
 	}
 </script>
 
@@ -88,8 +93,16 @@
 								</form>
 							{:else}
 								<div class="flex items-center justify-between gap-2 py-1.5 pr-3 pl-6 text-sm">
-									<span>{c.name} <Badge variant="outline" class="ml-1">{c.currency}</Badge></span>
-									<Button size="sm" variant="ghost" aria-label="Edit {c.name}" onclick={() => editCategory(c)}>Edit</Button>
+									<span class={c.hidden ? 'text-muted-foreground' : ''}>
+										{c.name} <Badge variant="outline" class="ml-1">{c.currency}</Badge>
+										{#if c.hidden}<Badge variant="secondary" class="ml-1">Hidden</Badge>{/if}
+									</span>
+									<div class="flex gap-1">
+										<Button size="sm" variant="ghost" aria-label="{c.hidden ? 'Unhide' : 'Hide'} {c.name}" onclick={() => toggleHidden(c)}>
+											{c.hidden ? 'Unhide' : 'Hide'}
+										</Button>
+										<Button size="sm" variant="ghost" aria-label="Edit {c.name}" onclick={() => editCategory(c)}>Edit</Button>
+									</div>
 								</div>
 							{/if}
 						</li>
