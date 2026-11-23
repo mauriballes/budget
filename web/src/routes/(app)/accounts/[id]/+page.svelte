@@ -63,20 +63,26 @@
 			</div>
 		</div>
 
-		<Card.Root>
-			<Card.Header><Card.Title>Add transaction</Card.Title></Card.Header>
-			<Card.Content><TransactionForm {account} onsaved={saved} /></Card.Content>
-		</Card.Root>
+		{#if account.closed}
+			<p class="text-muted-foreground text-sm">This account is closed. Reopen it to add transactions or reconcile.</p>
+		{:else}
+			<Card.Root>
+				<Card.Header><Card.Title>Add transaction</Card.Title></Card.Header>
+				<Card.Content><TransactionForm {account} onsaved={saved} /></Card.Content>
+			</Card.Root>
+		{/if}
 
 		<RegisterTable {transactions} />
 
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>Reconcile</Card.Title>
-				<Card.Description>Type what the bank or wallet really holds. The difference adjusts Ready to Assign.</Card.Description>
-			</Card.Header>
-			<Card.Content><ReconcileForm {account} onsaved={saved} /></Card.Content>
-		</Card.Root>
+		{#if !account.closed}
+			<Card.Root>
+				<Card.Header>
+					<Card.Title>Reconcile</Card.Title>
+					<Card.Description>Type what the bank or wallet really holds. The difference adjusts Ready to Assign.</Card.Description>
+				</Card.Header>
+				<Card.Content><ReconcileForm {account} onsaved={saved} /></Card.Content>
+			</Card.Root>
+		{/if}
 	</div>
 {:else if budget.plan}
 	<p class="text-muted-foreground">Account not found.</p>

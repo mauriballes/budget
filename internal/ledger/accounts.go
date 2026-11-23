@@ -115,11 +115,18 @@ func (s *Store) SetAccountClosed(userID, accountID int64, closed bool) (*Account
 	if err != nil {
 		return nil, err
 	}
-	if closed && a.Balance != 0 {
-		return nil, fmt.Errorf("only an account with a zero balance can be closed")
-	}
-	if _, err := s.db().Exec(`UPDATE accounts SET closed = ? WHERE id = ? AND user_id = ?`, closed, accountID, userID); err != nil {
+	// The balance check is part of the UPDATE, so a transaction landing in
+	// between cannot leave a closed account holding money.
+	res, err := s.db().Exec(
+		`UPDATE accounts SET closed = ? WHERE id = ? AND user_id = ?
+		 AND (? = 0 OR (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND account_id = ?) = 0)`,
+		closed, accountID, userID, closed, userID, accountID,
+	)
+	if err != nil {
 		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, fmt.Errorf("only an account with a zero balance can be closed")
 	}
 	a.Closed = closed
 	return a, nil
