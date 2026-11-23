@@ -142,6 +142,11 @@ func TestImportWritesNothingUnlessItAllMatches(t *testing.T) {
 		{"split transaction", func(p *Plan) { p.Subtransactions = []Subtransaction{{ID: "s1"}} }, false, nil},
 		{"credit card account", func(p *Plan) { p.Accounts[0].Type = "creditCard" }, false, nil},
 		{"fraction of a cent", func(p *Plan) { p.Transactions[1].Amount = -300005 }, false, nil},
+		{"fraction of a cent in an account balance", func(p *Plan) { p.Accounts[1].Balance = 1 }, false, nil},
+		{"fraction of a cent in a category balance", func(p *Plan) { p.Months[2].Categories[2].Balance = 1 }, false, nil},
+		{"fraction of a cent in Ready to Assign", func(p *Plan) { p.Months[2].ToBeBudgeted += 1 }, false, nil},
+		{"no months", func(p *Plan) { p.Months = nil }, false, nil},
+		{"current month missing", func(p *Plan) { p.Months = p.Months[:2] }, false, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -172,5 +177,36 @@ func TestClientReportsYNABErrors(t *testing.T) {
 	c.BaseURL = ts.URL
 	if _, err := c.ListPlans(); err == nil || !strings.Contains(err.Error(), "too_many_requests") {
 		t.Fatalf("want YNAB's error, got %v", err)
+	}
+}
+
+// Each side of a transfer keeps its own YNAB memo, whichever row comes first.
+func TestTransferKeepsEachSidesMemo(t *testing.T) {
+	for _, reversed := range []bool{false, true} {
+		st, as := setup(t)
+		uid := user(t, as, "me@example.com")
+		p := fetch(t, func(p *Plan) {
+			out, in := "sent to wallet", "cash from bank"
+			p.Transactions[3].Memo, p.Transactions[4].Memo = &out, &in // t4 bank side, t5 wallet side
+			if reversed {
+				p.Transactions[3], p.Transactions[4] = p.Transactions[4], p.Transactions[3]
+			}
+		})
+		if _, err := Import(st, uid, []*Plan{p}, march, false); err != nil {
+			t.Fatal(err)
+		}
+		accts, _ := st.ListAccounts(uid)
+		memoOf := func(acct int64) string {
+			txns, _ := st.ListTransactions(uid, acct)
+			for _, x := range txns {
+				if x.Kind == "transfer" {
+					return x.Memo
+				}
+			}
+			return ""
+		}
+		if b, w := memoOf(accts[0].ID), memoOf(accts[1].ID); b != "sent to wallet" || w != "cash from bank" {
+			t.Fatalf("reversed=%v: bank %q, wallet %q", reversed, b, w)
+		}
 	}
 }

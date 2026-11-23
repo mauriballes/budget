@@ -99,6 +99,11 @@ func (s *Store) ListTransactions(userID, accountID int64) ([]Transaction, error)
 }
 
 func (s *Store) Transfer(userID, fromID, toID int64, amount int64, date, memo string) error {
+	return s.TransferMemos(userID, fromID, toID, amount, date, memo, memo)
+}
+
+// TransferMemos is Transfer with a separate memo on each side, as YNAB keeps them.
+func (s *Store) TransferMemos(userID, fromID, toID int64, amount int64, date, fromMemo, toMemo string) error {
 	if amount <= 0 {
 		return fmt.Errorf("transfer amount must be positive")
 	}
@@ -120,7 +125,7 @@ func (s *Store) Transfer(userID, fromID, toID int64, amount int64, date, memo st
 		res, err := s.db().Exec(
 			`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 			 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?)`,
-			userID, fromID, -amount, from.Currency, date, to.Name, memo, now(),
+			userID, fromID, -amount, from.Currency, date, to.Name, fromMemo, now(),
 		)
 		if err != nil {
 			return err
@@ -129,7 +134,7 @@ func (s *Store) Transfer(userID, fromID, toID int64, amount int64, date, memo st
 		res, err = s.db().Exec(
 			`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id, created_at)
 			 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?, ?)`,
-			userID, toID, amount, to.Currency, date, from.Name, memo, id1, now(),
+			userID, toID, amount, to.Currency, date, from.Name, toMemo, id1, now(),
 		)
 		if err != nil {
 			return err

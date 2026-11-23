@@ -216,6 +216,12 @@ func (im *planImport) importTransactions() error {
 		payees[p.ID] = p.Name
 	}
 	transferDone := map[string]bool{}
+	memos := map[string]string{}
+	for _, t := range im.p.Transactions {
+		if t.Memo != nil {
+			memos[t.ID] = *t.Memo
+		}
+	}
 	for _, t := range im.p.Transactions {
 		if t.Deleted {
 			continue
@@ -240,13 +246,18 @@ func (im *planImport) importTransactions() error {
 			if t.TransferTransactionID != nil {
 				transferDone[*t.TransferTransactionID] = true
 			}
+			// Each YNAB row keeps its own memo on its own side.
 			from, to := im.accounts[t.AccountID], im.accounts[*t.TransferAccountID]
+			fromMemo, toMemo := memo, ""
+			if t.TransferTransactionID != nil {
+				toMemo = memos[*t.TransferTransactionID]
+			}
 			if amt > 0 {
-				from, to = to, from
+				from, to, fromMemo, toMemo = to, from, toMemo, fromMemo
 			} else {
 				amt = -amt
 			}
-			if err := im.st.Transfer(im.userID, from, to, amt, t.Date, memo); err != nil {
+			if err := im.st.TransferMemos(im.userID, from, to, amt, t.Date, fromMemo, toMemo); err != nil {
 				return fmt.Errorf("transfer on %s: %w", t.Date, err)
 			}
 			im.counts["transfers"]++
@@ -331,7 +342,11 @@ func (im *planImport) check() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if want, _ := minor(a.Balance); got.Balance != want {
+		want, err := minor(a.Balance)
+		if err != nil {
+			return nil, err
+		}
+		if got.Balance != want {
 			diffs = append(diffs, fmt.Sprintf("%s account %q: YNAB %d, here %d", im.cur, a.Name, want, got.Balance))
 		}
 	}
@@ -361,17 +376,29 @@ func (im *planImport) check() ([]string, error) {
 			if !ok || c.Deleted {
 				continue
 			}
-			if want, _ := minor(c.Balance); avail[id] != want {
+			want, err := minor(c.Balance)
+			if err != nil {
+				return nil, err
+			}
+			if avail[id] != want {
 				diffs = append(diffs, fmt.Sprintf("%s %s %q available: YNAB %d, here %d", im.cur, month, c.Name, want, avail[id]))
 			}
 		}
 	}
-	if latest != nil {
+	// Without YNAB's current month there is nothing to check Ready to Assign
+	// against, and an incomplete response must not import.
+	if latest == nil || latest.Month[:7] != im.current {
+		return nil, fmt.Errorf("YNAB sent no data for %s; refusing an incomplete plan", im.current)
+	}
+	{
 		plan, err := im.st.Plan(im.userID, im.current)
 		if err != nil {
 			return nil, err
 		}
-		want, _ := minor(latest.ToBeBudgeted)
+		want, err := minor(latest.ToBeBudgeted)
+		if err != nil {
+			return nil, err
+		}
 		for _, b := range plan.ReadyToAssign {
 			if b.Currency == im.cur && b.Amount != want {
 				diffs = append(diffs, fmt.Sprintf("%s Ready to Assign: YNAB %d, here %d", im.cur, want, b.Amount))
