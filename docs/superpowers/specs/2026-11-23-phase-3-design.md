@@ -181,3 +181,71 @@ Mauricio's decisions after the production import:
 - **Jev learns from the user's history.** Each category's criteria lists up to 8 of that user's most frequent payees for it (from imported and confirmed transactions), and the instructions say notes are often in Spanish. Only that user's data is sent. When the payee is empty, the memo is the example; confirming a draft without a memo stores the note's text as the memo, so agent notes teach Jev too.
 - A note that names a currency keeps it even when its amount is unusable; currency is inferred from the suggested category only when the note named none.
 
+
+## Follow-up (2026-11-30): `/mcp`, the agent door for Puck
+
+### Intent
+
+Puck (and any MCP client) should talk to the budget through tools instead of being taught `curl`, a JSON shape, and a token in a prompt. The HTTP API stays the source of truth; `/mcp` is a thin layer over the same ledger methods, served by the same binary.
+
+### Goals
+
+1. `POST /mcp` speaks MCP over Streamable HTTP and exposes three tools: `add_note`, `list_categories`, `ready_to_assign`.
+2. Mauricio adds it once in Amp as a personal remote MCP server with bearer auth; the agent token lives in an Amp secret, not in chats or prompts.
+3. Every tool answer has a sentence Puck can say as is, plus structured data in minor units.
+
+### Non-goals
+
+- Confirming drafts, assigning, covering, or any other ledger write from an agent. Nothing posts without a user confirm; the user still confirms and assigns in the web UI. A later `assign` tool would be its own decision.
+- SSE streams, server-initiated messages, sessions, resources, and prompts. Tools only.
+- OAuth. Agent tokens from Settings are the credential.
+
+### Transport
+
+- `POST /mcp` takes one JSON-RPC message and answers with `Content-Type: application/json`. Stateless: no `Mcp-Session-Id`. `GET /mcp` and `DELETE /mcp` return 405, which the spec allows for servers without a stream.
+- Methods: `initialize` (echo the client's `protocolVersion` when supported, else answer with the latest supported; capabilities `{tools: {}}`; serverInfo `budget`), `notifications/initialized` and other notifications (202, no body), `ping`, `tools/list`, `tools/call`. Anything else is JSON-RPC error -32601.
+- A tool that fails on input (unknown account, bad currency) returns a result with `isError: true` and the message as text, so the agent can correct itself. Protocol problems are JSON-RPC errors.
+
+### Auth
+
+- Wrapped in `requireAgent`: bearer agent token only, the session cookie is refused, the same rule as the notes door. Every call runs as the token's user; another user's ids behave like missing rows, as everywhere else.
+- No token or a bad one: HTTP 401 before any JSON-RPC handling.
+
+### Tools
+
+All amounts are `int64` minor units with a currency; the text formats them (`40.00 BOB`). The month is the current month in `America/La_Paz`.
+
+**`add_note`** — "Save a spending note as a draft for the user to confirm. Notes can be in Spanish and need not include an amount."
+- Input: `text` (required), `currency` (`BOB`|`USD`, optional), `account_id` (optional).
+- Does exactly what `POST /v1/notes` does: parse, Jev suggestion, draft. `createNote`'s body moves into one method both handlers call, so the two doors can't drift.
+- Output: structured = the same body as the 201 from `/v1/notes` (draft + `category`). Text = `category.notice` when there is a suggestion, else "Draft saved; no category suggested. Confirm it in the inbox." plus the parse error when there is one.
+- Not read-only (creates a draft), idempotent: no.
+
+**`list_categories`** — "List this month's budget categories with what is available, and which are empty."
+- Input: `currency` (optional), `empty_only` (bool, optional).
+- From `ledger.Plan` for the current month; hidden categories are left out, as in the pickers. Each item: `id`, `group`, `name`, `currency`, `assigned`, `activity`, `available`, `empty` (`available <= 0`).
+- Text: one line per category, or "No empty categories this month." Annotated read-only.
+
+**`ready_to_assign`** — "How much money is waiting to be assigned, per currency."
+- No input. From the same Ready to Assign the plan shows. Structured: `[{currency, amount}]`. Text: "Ready to Assign: 1,250.00 BOB, 40.00 USD." Annotated read-only.
+
+So Puck can say "Draft saved under Comida, but it has no money this month… Ready to Assign has 300.00 Bs", and answer "what's empty?" or "how much can I still assign?" on its own.
+
+### Connecting Puck
+
+1. Settings → Agent tokens → new token named `puck`.
+2. Store it as a personal Amp secret (e.g. `BUDGET_AGENT_TOKEN`) through the secret prompt.
+3. Add a personal remote MCP server: URL `https://<danma host>/mcp`, auth type bearer, that secret. Amp's remote MCP servers send it as `Authorization: Bearer …`.
+4. `check-server` and `list-tools` from Amp show the three tools; then a real note from Puck.
+
+### Testing
+
+- Integration tests in `internal/httpapi/server_test.go` through `POST /mcp`: `initialize`; `tools/list` returns exactly the three tools; `add_note` creates the same draft `/v1/notes` would and its text is the notice; `list_categories` with `empty_only` returns only empty, visible categories; `ready_to_assign` matches `GET /v1/plan`; the session cookie and a missing token get 401; another user's token sees none of the first user's data; an unknown method is -32601; a notification gets 202.
+- After deploy: Amp's `check-server`/`list-tools` against Danma, then one note from Puck in Spanish ("desayuno con queso y una coca 25 bs").
+
+### Calls made while writing this (correct if wrong)
+
+- **Hand-written JSON-RPC, no MCP SDK.** Stateless tools over one POST is about 150 lines; the official Go SDK would be the third direct dependency and brings sessions and streams this server doesn't use. If a client needs more of the protocol later, switch to the SDK then.
+- **Drafts only.** Agents can read balances and save notes, not move money.
+- **Hidden categories are left out** of `list_categories`, matching the pickers.
+- **Same token as the notes door.** No separate MCP scope; a token that can post notes can read balances. Revoke a token in Settings to cut both.
