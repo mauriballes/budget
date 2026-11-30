@@ -185,14 +185,17 @@ func (s *Store) ReadyToAssign(userID int64, currency string) (int64, error) {
 	return rta[currency], nil
 }
 
-// TopPayees returns, per category, the user's most frequent payees on that
+// TopPayees returns, per category, the user's most frequent payees (or memos) on that
 // category's transactions (at most n each). They show Jev how this user
 // files spending, from this user's own history only.
 func (s *Store) TopPayees(userID int64, n int) (map[int64][]string, error) {
+	// The payee, or the memo when there is none (a confirmed agent note keeps its text there).
 	rows, err := s.db().Query(
-		`SELECT category_id, payee FROM transactions
-		 WHERE user_id = ? AND category_id IS NOT NULL AND TRIM(payee) != '' AND kind != 'transfer'
-		 GROUP BY category_id, payee ORDER BY category_id, COUNT(*) DESC, MAX(date) DESC`, userID,
+		`SELECT category_id, ex FROM (
+		   SELECT category_id, date, COALESCE(NULLIF(TRIM(payee), ''), TRIM(memo)) AS ex FROM transactions
+		   WHERE user_id = ? AND category_id IS NOT NULL AND kind != 'transfer'
+		 ) WHERE ex != ''
+		 GROUP BY category_id, ex ORDER BY category_id, COUNT(*) DESC, MAX(date) DESC`, userID,
 	)
 	if err != nil {
 		return nil, err

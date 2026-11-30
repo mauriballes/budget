@@ -73,8 +73,8 @@ type noteCategory struct {
 	Available int64  `json:"available"`
 	// AvailableAfter is Available minus this note's amount; null without an amount.
 	AvailableAfter *int64 `json:"available_after"`
-	// Empty is true when the category has nothing left for this spend:
-	// available is zero or less, or goes below zero after it.
+	// Empty is true when nothing is left: available (after this spend, when
+	// the amount is known) is zero or less.
 	Empty         bool  `json:"empty"`
 	ReadyToAssign int64 `json:"ready_to_assign"`
 	// Notice is one sentence an agent can say back to the user as is.
@@ -105,13 +105,15 @@ func (s *Server) noteCategory(userID int64, d *ledger.Draft) *noteCategory {
 		nc.AvailableAfter = &after
 		left = after
 	}
-	nc.Empty = avail <= 0 || left < 0
+	nc.Empty = left <= 0
 	f := func(n int64) string { return money.Format(n) + " " + c.Currency }
 	switch {
 	case !nc.Empty:
 		nc.Notice = fmt.Sprintf("Draft saved under %s; %s available this month.", c.Name, f(left))
 	case avail <= 0:
 		nc.Notice = fmt.Sprintf("Draft saved under %s, but it has no money this month (%s). You can assign from Ready to Assign (%s) when you confirm.", c.Name, f(avail), f(rta))
+	case left == 0:
+		nc.Notice = fmt.Sprintf("Draft saved under %s; this spend uses the last of it, so nothing is left this month. Ready to Assign has %s.", c.Name, f(rta))
 	default:
 		nc.Notice = fmt.Sprintf("Draft saved under %s, but this spend overspends it by %s. You can assign from Ready to Assign (%s) when you confirm.", c.Name, f(-left), f(rta))
 	}
@@ -192,7 +194,7 @@ func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
 		label := fmt.Sprintf("%s (%s)", c.Name, c.Currency)
 		criteria[label] = c.Name + " expenses in " + c.Currency
 		if p := payees[c.ID]; len(p) > 0 {
-			criteria[label] += ". Paid before to: " + strings.Join(p, ", ")
+			criteria[label] += ". Past examples: " + strings.Join(p, ", ")
 		}
 		add(label, c.ID)
 		add(c.Name, c.ID)

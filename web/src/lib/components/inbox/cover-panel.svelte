@@ -95,7 +95,7 @@
 								<Command.Empty>No category found.</Command.Empty>
 								<Command.Group>
 									{#each sorted as c (c.key)}
-										<Command.Item value={c.name} onSelect={() => ((fromId = c.key), (open = false))}>
+										<Command.Item value={c.key} keywords={[c.name]} onSelect={() => ((fromId = c.key), (open = false))}>
 											<Check class={cn(fromId !== c.key && 'text-transparent')} />
 											<span class="flex-1">{c.name}</span>
 											<span class={cn('tabular-nums', c.available < amount! && 'text-red-700')}>

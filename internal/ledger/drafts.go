@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -137,6 +138,9 @@ func (s *Store) ConfirmDraft(userID, draftID, accountID, categoryID, amount int6
 	if date == "" {
 		date = time.Now().In(laPaz()).Format("2006-01-02")
 	}
+	if strings.TrimSpace(memo) == "" {
+		memo = d.RawText // keeps the note, and teaches Jev how this user files it
+	}
 	t, err := s.AddTransaction(userID, Transaction{
 		AccountID:  accountID,
 		CategoryID: &categoryID,
@@ -176,10 +180,10 @@ func (s *Store) confirmView(userID int64, t *Transaction, categoryID int64, mont
 		return nil, err
 	}
 	res := &ConfirmResult{Transaction: t, Overspent: avail < 0, Available: avail, CoverCandidates: []Category{}}
+	if res.ReadyToAssign, err = s.ReadyToAssign(userID, t.Currency); err != nil {
+		return nil, err
+	}
 	if avail < 0 {
-		if res.ReadyToAssign, err = s.ReadyToAssign(userID, t.Currency); err != nil {
-			return nil, err
-		}
 		cats, err := s.ListCategories(userID)
 		if err != nil {
 			return nil, err

@@ -1034,7 +1034,7 @@ func TestNoteSuggestsFromHistoryAndReportsEmptyCategory(t *testing.T) {
 	if note["suggested_category_id"] != comida["id"] || note["currency"] != "BOB" || note["parse_error"] != "could not find an amount" {
 		t.Fatalf("draft %+v", note)
 	}
-	if got := criteria["Comida (BOB)"]; !strings.Contains(got, "Paid before to: Amarket, Hipermaxi") {
+	if got := criteria["Comida (BOB)"]; !strings.Contains(got, "Past examples: Amarket, Hipermaxi") {
 		t.Fatalf("Comida criteria %q", got)
 	}
 	if got := criteria["Limpieza (BOB)"]; !strings.Contains(got, "Sapolio") || strings.Contains(got, "Amarket") {
@@ -1068,5 +1068,45 @@ func TestNoteSuggestsFromHistoryAndReportsEmptyCategory(t *testing.T) {
 	c.json("POST", "/v1/drafts/"+itoa(int64(note["id"].(float64)))+"/confirm", map[string]any{"account_id": acct["id"], "category_id": comida["id"], "amount": 3000}, nil, &res)
 	if res["overspent"] != true || res["ready_to_assign"] != float64(47700) {
 		t.Fatalf("confirm %+v", res)
+	}
+
+	// A confirmed note keeps its text as the memo, so Jev sees it next time.
+	c.json("POST", "/v1/notes", map[string]string{"text": "otra cosa"}, bearer, &note)
+	if got := criteria["Comida (BOB)"]; !strings.Contains(got, "cena 30 bs") {
+		t.Fatalf("confirmed note missing from history: %q", got)
+	}
+
+	// Funded confirm still reports Ready to Assign: 477.00 - 21.00 assigned = 456.00.
+	c.json("POST", "/v1/assign", map[string]any{"category_id": comida["id"], "month": time.Now().In(laPazTZ()).Format("2006-01"), "amount": 2100}, nil, &out)
+	c.json("POST", "/v1/drafts/"+itoa(int64(note["id"].(float64)))+"/confirm", map[string]any{"account_id": acct["id"], "category_id": comida["id"], "amount": 100}, nil, &res)
+	if res["overspent"] != false || res["ready_to_assign"] != float64(45600) {
+		t.Fatalf("funded confirm %+v", res)
+	}
+
+	// Comida now holds exactly 10.00; a 10.00 note uses the last of it.
+	c.json("POST", "/v1/notes", map[string]string{"text": "pan 10 bs"}, bearer, &note)
+	cat = note["category"].(map[string]any)
+	if cat["available_after"] != float64(0) || cat["empty"] != true || !strings.Contains(cat["notice"].(string), "uses the last of it") {
+		t.Fatalf("exact-zero note %+v", cat)
+	}
+}
+
+// A note that names its currency keeps it even when the amount is unusable,
+// so a category in another currency can never be inferred for it.
+func TestNoteKeepsExplicitCurrencyWithBadAmount(t *testing.T) {
+	var offered []string
+	ts := setupClassifier(t, recorder{choice: "Groceries (BOB)", offered: &offered})
+	c := loginAdmin(t, ts)
+	var g, tok, out, note map[string]any
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &g)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Groceries", "currency": "BOB"}, nil, &out)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Snacks", "currency": "USD"}, nil, &out)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	c.json("POST", "/v1/notes", map[string]string{"text": "Groceries 0 USD"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &note)
+	if note["currency"] != "USD" || note["suggested_category_id"] != nil || note["parse_error"] != "amount must be positive" {
+		t.Fatalf("draft %+v", note)
+	}
+	if len(offered) != 1 || offered[0] != "Snacks (USD)" {
+		t.Fatalf("offered %v", offered)
 	}
 }

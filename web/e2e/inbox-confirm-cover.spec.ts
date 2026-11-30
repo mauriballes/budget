@@ -62,7 +62,11 @@ test('cover an overspend from Ready to Assign', async ({ page }) => {
 	await signInNewUser(page, 'cover-rta');
 	await seed(page, {
 		accounts: [{ name: 'Checking', currency: 'BOB', starting: 100000 }],
-		categories: [{ name: 'Groceries', currency: 'BOB', assign: 3000 }]
+		// A category may even be named like the pile; the two must stay distinct.
+		categories: [
+			{ name: 'Groceries', currency: 'BOB', assign: 3000 },
+			{ name: 'Ready to Assign', currency: 'BOB', assign: 5000 }
+		]
 	});
 	const { token } = await api(page).post<{ token: string }>('/v1/tokens', { name: 'agent' });
 	const res = await page.request.post('/v1/notes', {
@@ -71,17 +75,25 @@ test('cover an overspend from Ready to Assign', async ({ page }) => {
 	});
 	// The agent hears the category runs short, in words it can repeat.
 	const note = await res.json();
-	expect(note.category).toMatchObject({ name: 'Groceries', empty: true, available_after: -2000, ready_to_assign: 97000 });
+	expect(note.category).toMatchObject({ name: 'Groceries', empty: true, available_after: -2000, ready_to_assign: 92000 });
 	expect(note.category.notice).toContain('overspends it by 20.00 BOB');
 
 	await page.goto(`/inbox/${note.id}`);
 	await page.getByRole('button', { name: 'Confirm' }).click();
 	await page.getByRole('combobox', { name: 'Cover from' }).click();
-	await page.getByRole('option', { name: /Ready to Assign/ }).click();
+	await expect(page.getByRole('option', { name: /Ready to Assign/ })).toHaveCount(2);
+	// Keyboard: ArrowDown from the pile lands on the category of the same name.
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('combobox', { name: 'Cover from' })).toContainText('50.00');
+	await page.getByRole('combobox', { name: 'Cover from' }).click();
+	await page.getByRole('option', { name: /Ready to Assign\s*920\.00/ }).click();
+	await expect(page.getByRole('combobox', { name: 'Cover from' })).toContainText('920.00');
 	await page.getByRole('button', { name: 'Cover', exact: true }).click();
 	await expect(page).toHaveURL(/\/inbox$/);
 
 	await page.goto('/');
 	await expect(available(page, 'Groceries')).toHaveText('0.00');
-	await expect(page.getByRole('status', { name: 'Ready to Assign BOB' })).toContainText('950.00 BOB');
+	await expect(page.getByRole('status', { name: 'Ready to Assign BOB' })).toContainText('900.00 BOB');
+	await expect(available(page, 'Ready to Assign')).toHaveText('50.00');
 });
