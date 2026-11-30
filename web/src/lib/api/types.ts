@@ -69,6 +69,8 @@ export type ConfirmResult = {
 	overspent: boolean;
 	available: number;
 	cover_candidates: Category[];
+	/** The category currency's unassigned money; covering from it is assign(). */
+	ready_to_assign: number;
 };
 
 export type Token = { id: number; name: string; prefix: string; created_at: string };

@@ -49,6 +49,7 @@
 						{month}
 						overspent={-res.available}
 						candidates={res.cover_candidates}
+						readyToAssign={res.ready_to_assign}
 						ondone={finish}
 					/>
 				{:else}

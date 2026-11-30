@@ -170,3 +170,13 @@ Each step can ship to `main` alone.
 - Package layout for the YNAB client and mapper (for example, `internal/ynab`).
 - Exact JSON field names and component breakdown.
 - How the plan shows the Show hidden switch, and the chevron and animation for collapsed groups.
+
+## Follow-up (2026-11-30): smarter notes and covering from Ready to Assign
+
+Mauricio's decisions after the production import:
+
+- **Cover from Ready to Assign.** This reverses the v1 rule "do not pull from Ready to Assign on that tap". After a confirm overspends a category, the cover list offers Ready to Assign (that currency) first, then other categories. Picking it is `POST /v1/assign` into the overspent category for that month. The confirm response adds `ready_to_assign`.
+- **Agents hear when a category is empty.** `POST /v1/notes` returns the draft plus `category`: available this month, available after the spend, `empty`, Ready to Assign, and a one-sentence `notice` the agent repeats. Nothing posts; it is still a draft.
+- **Jev without an amount.** Jev runs on any non-empty note; the draft keeps its parse error until the user types the amount. With no currency in the note, the draft takes the suggested category's currency.
+- **Jev learns from the user's history.** Each category's criteria lists up to 8 of that user's most frequent payees for it (from imported and confirmed transactions), and the instructions say notes are often in Spanish. Only that user's data is sent.
+

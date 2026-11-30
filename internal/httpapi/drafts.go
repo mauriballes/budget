@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mauriballes/budget/internal/auth"
+	"github.com/mauriballes/budget/internal/ledger"
 	"github.com/mauriballes/budget/internal/money"
 	"github.com/mauriballes/budget/internal/notes"
 )
@@ -31,16 +33,89 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 			}
 		}
 	}
+	// Jev runs even without an amount ("desayuno con queso y una coca"): the
+	// user types the amount on confirm, but the category is already picked.
 	var suggested *int64
-	if perr == nil {
+	if strings.TrimSpace(body.Text) != "" {
 		suggested = s.suggest(u.ID, body.Text, cur)
+	}
+	if cur == nil && suggested != nil {
+		// No currency in the note: the suggested category's currency is the
+		// best guess, and the user still confirms it.
+		if c, err := s.Ledger.GetCategory(u.ID, *suggested); err == nil {
+			cc := c.Currency
+			cur = &cc
+			if perr != nil && *perr == "could not detect currency" {
+				perr = nil
+			}
+		}
 	}
 	d, err := s.Ledger.InsertDraft(u.ID, body.Text, amount, cur, body.AccountID, suggested, perr)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, d)
+	writeJSON(w, http.StatusCreated, noteResponse{Draft: d, Category: s.noteCategory(u.ID, d)})
+}
+
+// noteResponse is the draft plus, when Jev suggested a category, how that
+// category stands this month, so the agent can tell the user right away.
+type noteResponse struct {
+	*ledger.Draft
+	Category *noteCategory `json:"category"`
+}
+
+type noteCategory struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Currency  string `json:"currency"`
+	Month     string `json:"month"`
+	Available int64  `json:"available"`
+	// AvailableAfter is Available minus this note's amount; null without an amount.
+	AvailableAfter *int64 `json:"available_after"`
+	// Empty is true when the category has nothing left for this spend:
+	// available is zero or less, or goes below zero after it.
+	Empty         bool  `json:"empty"`
+	ReadyToAssign int64 `json:"ready_to_assign"`
+	// Notice is one sentence an agent can say back to the user as is.
+	Notice string `json:"notice"`
+}
+
+func (s *Server) noteCategory(userID int64, d *ledger.Draft) *noteCategory {
+	if d.SuggestedCategoryID == nil {
+		return nil
+	}
+	c, err := s.Ledger.GetCategory(userID, *d.SuggestedCategoryID)
+	if err != nil {
+		return nil
+	}
+	month := time.Now().In(laPazTZ()).Format("2006-01")
+	avail, err := s.Ledger.CategoryAvailable(userID, c.ID, month)
+	if err != nil {
+		return nil
+	}
+	rta, err := s.Ledger.ReadyToAssign(userID, c.Currency)
+	if err != nil {
+		return nil
+	}
+	nc := &noteCategory{ID: c.ID, Name: c.Name, Currency: c.Currency, Month: month, Available: avail, ReadyToAssign: rta}
+	left := avail
+	if d.Amount != nil {
+		after := avail - *d.Amount
+		nc.AvailableAfter = &after
+		left = after
+	}
+	nc.Empty = avail <= 0 || left < 0
+	f := func(n int64) string { return money.Format(n) + " " + c.Currency }
+	switch {
+	case !nc.Empty:
+		nc.Notice = fmt.Sprintf("Draft saved under %s; %s available this month.", c.Name, f(left))
+	case avail <= 0:
+		nc.Notice = fmt.Sprintf("Draft saved under %s, but it has no money this month (%s). You can assign from Ready to Assign (%s) when you confirm.", c.Name, f(avail), f(rta))
+	default:
+		nc.Notice = fmt.Sprintf("Draft saved under %s, but this spend overspends it by %s. You can assign from Ready to Assign (%s) when you confirm.", c.Name, f(-left), f(rta))
+	}
+	return nc
 }
 
 func (s *Server) listDrafts(w http.ResponseWriter, r *http.Request, u *auth.User) {
@@ -95,6 +170,10 @@ func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
 	if err != nil {
 		return nil
 	}
+	payees, err := s.Ledger.TopPayees(userID, 8)
+	if err != nil {
+		return nil
+	}
 	criteria := map[string]string{}
 	byName := map[string]int64{}
 	// Two categories can share a name (and currency); an answer naming either
@@ -112,6 +191,9 @@ func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
 		}
 		label := fmt.Sprintf("%s (%s)", c.Name, c.Currency)
 		criteria[label] = c.Name + " expenses in " + c.Currency
+		if p := payees[c.ID]; len(p) > 0 {
+			criteria[label] += ". Paid before to: " + strings.Join(p, ", ")
+		}
 		add(label, c.ID)
 		add(c.Name, c.ID)
 	}
@@ -148,4 +230,11 @@ func (s *Server) suggestCategory(w http.ResponseWriter, r *http.Request, u *auth
 	}
 	c := string(cur)
 	writeJSON(w, http.StatusOK, map[string]*int64{"category_id": s.suggest(u.ID, body.Text, &c)})
+}
+
+func laPazTZ() *time.Location {
+	if loc, err := time.LoadLocation("America/La_Paz"); err == nil {
+		return loc
+	}
+	return time.FixedZone("America/La_Paz", -4*3600)
 }

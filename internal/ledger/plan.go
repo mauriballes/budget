@@ -167,3 +167,47 @@ func (s *Store) categoryAvailable(userID, categoryID int64, month string) (int64
 	}
 	return assigned.Int64 + activity.Int64, nil
 }
+
+// CategoryAvailable is a category's available at the end of month, as the plan shows it.
+func (s *Store) CategoryAvailable(userID, categoryID int64, month string) (int64, error) {
+	if _, err := s.GetCategory(userID, categoryID); err != nil {
+		return 0, err
+	}
+	return s.categoryAvailable(userID, categoryID, month)
+}
+
+// ReadyToAssign is the user's unassigned money in one currency.
+func (s *Store) ReadyToAssign(userID int64, currency string) (int64, error) {
+	rta := map[string]int64{}
+	if err := s.rtaInto(userID, rta); err != nil {
+		return 0, err
+	}
+	return rta[currency], nil
+}
+
+// TopPayees returns, per category, the user's most frequent payees on that
+// category's transactions (at most n each). They show Jev how this user
+// files spending, from this user's own history only.
+func (s *Store) TopPayees(userID int64, n int) (map[int64][]string, error) {
+	rows, err := s.db().Query(
+		`SELECT category_id, payee FROM transactions
+		 WHERE user_id = ? AND category_id IS NOT NULL AND TRIM(payee) != '' AND kind != 'transfer'
+		 GROUP BY category_id, payee ORDER BY category_id, COUNT(*) DESC, MAX(date) DESC`, userID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64][]string{}
+	for rows.Next() {
+		var id int64
+		var payee string
+		if err := rows.Scan(&id, &payee); err != nil {
+			return nil, err
+		}
+		if len(out[id]) < n {
+			out[id] = append(out[id], payee)
+		}
+	}
+	return out, rows.Err()
+}

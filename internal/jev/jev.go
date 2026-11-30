@@ -40,7 +40,7 @@ func (c *Client) Classify(state string, categories map[string]string) (string, e
 		"questions": map[string]any{
 			"category": map[string]any{
 				"type":         "choice",
-				"instructions": "Which budget category does this expense belong to?",
+				"instructions": "Which budget category does this expense belong to? Notes and category names are often in Spanish (Bolivia). Match by meaning, not exact words: food, drinks, and groceries go to the food category; each category lists payees this person used for it before.",
 				"criteria":     categories,
 			},
 		},

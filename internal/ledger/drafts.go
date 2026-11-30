@@ -118,6 +118,9 @@ type ConfirmResult struct {
 	Overspent       bool         `json:"overspent"`
 	Available       int64        `json:"available"`
 	CoverCandidates []Category   `json:"cover_candidates"`
+	// ReadyToAssign is the category currency's unassigned money: covering from
+	// it is POST /v1/assign into the overspent category.
+	ReadyToAssign int64 `json:"ready_to_assign"`
 }
 
 func (s *Store) ConfirmDraft(userID, draftID, accountID, categoryID, amount int64, date, payee, memo string, coverFrom *int64) (*ConfirmResult, error) {
@@ -174,6 +177,9 @@ func (s *Store) confirmView(userID int64, t *Transaction, categoryID int64, mont
 	}
 	res := &ConfirmResult{Transaction: t, Overspent: avail < 0, Available: avail, CoverCandidates: []Category{}}
 	if avail < 0 {
+		if res.ReadyToAssign, err = s.ReadyToAssign(userID, t.Currency); err != nil {
+			return nil, err
+		}
 		cats, err := s.ListCategories(userID)
 		if err != nil {
 			return nil, err

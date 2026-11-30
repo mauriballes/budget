@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
-	import { cover } from '#lib/api/categories.js';
+	import { assign, cover } from '#lib/api/categories.js';
 	import type { Category } from '#lib/api/types.js';
 	import MoneyInput from '#lib/components/money-input.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -13,8 +13,9 @@
 	import { attempt } from '#lib/notify.js';
 	import { cn } from '#lib/utils.js';
 
-	// Shown after a confirm overspends a category: move money in from another
-	// same-currency category (POST /v1/cover), or leave the category red.
+	// Shown after a confirm overspends a category: move money in from Ready to
+	// Assign (POST /v1/assign) or another same-currency category (POST /v1/cover),
+	// or leave the category red.
 	let {
 		categoryId,
 		categoryName,
@@ -22,6 +23,7 @@
 		month,
 		overspent,
 		candidates,
+		readyToAssign,
 		ondone
 	}: {
 		categoryId: number;
@@ -30,16 +32,24 @@
 		month: string;
 		overspent: number;
 		candidates: Category[];
+		readyToAssign: number;
 		ondone: () => void;
 	} = $props();
 
-	// List the category with the most available first, but make the user pick one.
-	const sorted = $derived([...candidates].sort((a, b) => b.available - a.available));
-	let fromId = $state<number | null>(null);
+	// Ready to Assign first, then categories with the most available; the user picks one.
+	const RTA = 'rta';
+	type Source = { key: string; name: string; available: number };
+	const sorted: Source[] = $derived([
+		{ key: RTA, name: 'Ready to Assign', available: readyToAssign },
+		...[...candidates]
+			.sort((a, b) => b.available - a.available)
+			.map((c) => ({ key: String(c.id), name: c.name, available: c.available }))
+	]);
+	let fromId = $state<string | null>(null);
 	let amount = $state<number | null>(untrack(() => overspent));
 	let open = $state(false);
 	let busy = $state(false);
-	const from = $derived(sorted.find((c) => c.id === fromId));
+	const from = $derived(sorted.find((c) => c.key === fromId));
 	const fmt = (n: number) => formatMoney(n, currency);
 
 	async function submit(e: SubmitEvent) {
@@ -47,7 +57,7 @@
 		if (!from || amount == null || amount <= 0) return;
 		busy = true;
 		const ok = await attempt(
-			() => cover(from.id, categoryId, month, amount!),
+			() => (from.key === RTA ? assign(categoryId, month, amount!) : cover(Number(from.key), categoryId, month, amount!)),
 			`Covered ${formatMoney(amount, currency)} from ${from.name}`
 		);
 		busy = false;
@@ -61,7 +71,7 @@
 			{categoryName} is overspent by {formatMoney(overspent, currency)}
 		</h3>
 		<p class="text-muted-foreground text-sm">
-			Optional: the spend is already saved. Cover it from another {currency} category, or keep it overspent.
+			Optional: the spend is already saved. Cover it from Ready to Assign or another {currency} category, or keep it overspent.
 		</p>
 	</div>
 
@@ -84,9 +94,9 @@
 							<Command.List>
 								<Command.Empty>No category found.</Command.Empty>
 								<Command.Group>
-									{#each sorted as c (c.id)}
-										<Command.Item value={c.name} onSelect={() => ((fromId = c.id), (open = false))}>
-											<Check class={cn(fromId !== c.id && 'text-transparent')} />
+									{#each sorted as c (c.key)}
+										<Command.Item value={c.name} onSelect={() => ((fromId = c.key), (open = false))}>
+											<Check class={cn(fromId !== c.key && 'text-transparent')} />
 											<span class="flex-1">{c.name}</span>
 											<span class={cn('tabular-nums', c.available < amount! && 'text-red-700')}>
 												{formatMoney(c.available, currency)}
@@ -111,8 +121,6 @@
 				</p>
 			{/if}
 		</form>
-	{:else}
-		<p class="text-sm">No other {currency} categories to cover from.</p>
 	{/if}
 
 	<div>

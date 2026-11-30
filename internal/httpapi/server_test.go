@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mauriballes/budget/internal/auth"
 	"github.com/mauriballes/budget/internal/db"
@@ -990,5 +991,82 @@ func TestSuggestAmbiguousNameSuggestsNothing(t *testing.T) {
 	c.json("POST", "/v1/notes", map[string]string{"text": "groceries 5 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft)
 	if draft["suggested_category_id"] != nil {
 		t.Fatalf("note got an ambiguous suggestion: %+v", draft)
+	}
+}
+
+// recordCriteria answers like jev.Fake and keeps the criteria it was given.
+type recordCriteria struct {
+	choice   string
+	criteria *map[string]string
+}
+
+func (r recordCriteria) Classify(state string, categories map[string]string) (string, error) {
+	*r.criteria = categories
+	return r.choice, nil
+}
+
+func TestNoteSuggestsFromHistoryAndReportsEmptyCategory(t *testing.T) {
+	var criteria map[string]string
+	ts := setupClassifier(t, recordCriteria{choice: "Comida (BOB)", criteria: &criteria})
+	c := loginAdmin(t, ts)
+	var acct, g, comida, limpieza, tok, out map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Banco", "type": "checking", "currency": "BOB", "starting_balance": 50000, "date": "2026-01-01"}, nil, &acct)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Hogar"}, nil, &g)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Comida", "currency": "BOB"}, nil, &comida)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Limpieza", "currency": "BOB"}, nil, &limpieza)
+	// History: Amarket twice and Hipermaxi once for Comida, Sapolio for Limpieza.
+	for _, p := range []struct {
+		payee string
+		cat   any
+	}{{"Amarket", comida["id"]}, {"Hipermaxi", comida["id"]}, {"Amarket", comida["id"]}, {"Sapolio", limpieza["id"]}} {
+		c.json("POST", "/v1/transactions", map[string]any{"account_id": acct["id"], "category_id": p.cat, "amount": -100, "date": "2026-01-02", "payee": p.payee}, nil, &out)
+	}
+	// Comida: 3.00 spent, 1.00 assigned in January; empty from then on.
+	c.json("POST", "/v1/assign", map[string]any{"category_id": comida["id"], "month": "2026-01", "amount": 300}, nil, &out)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "puck"}, nil, &tok)
+	bearer := map[string]string{"Authorization": "Bearer " + tok["token"].(string)}
+
+	// No amount and no currency: Jev still picks, and the draft takes the category's currency.
+	var note map[string]any
+	if st := c.json("POST", "/v1/notes", map[string]string{"text": "desayuno con queso y una coca"}, bearer, &note); st != 201 {
+		t.Fatalf("note %d %+v", st, note)
+	}
+	if note["suggested_category_id"] != comida["id"] || note["currency"] != "BOB" || note["parse_error"] != "could not find an amount" {
+		t.Fatalf("draft %+v", note)
+	}
+	if got := criteria["Comida (BOB)"]; !strings.Contains(got, "Paid before to: Amarket, Hipermaxi") {
+		t.Fatalf("Comida criteria %q", got)
+	}
+	if got := criteria["Limpieza (BOB)"]; !strings.Contains(got, "Sapolio") || strings.Contains(got, "Amarket") {
+		t.Fatalf("Limpieza criteria %q", got)
+	}
+	cat := note["category"].(map[string]any)
+	// Ready to Assign = 500.00 inflow - 3.00 assigned = 497.00.
+	if cat["available"] != float64(0) || cat["empty"] != true || cat["available_after"] != nil || cat["ready_to_assign"] != float64(49700) {
+		t.Fatalf("category %+v", cat)
+	}
+	if !strings.Contains(cat["notice"].(string), "no money this month") || !strings.Contains(cat["notice"].(string), "497.00 BOB") {
+		t.Fatalf("notice %q", cat["notice"])
+	}
+
+	// With money: 20.00 assigned now, a 5.00 note leaves 15.00 and is not empty.
+	c.json("POST", "/v1/assign", map[string]any{"category_id": comida["id"], "month": time.Now().In(laPazTZ()).Format("2006-01"), "amount": 2000}, nil, &out)
+	c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 5 bs"}, bearer, &note)
+	cat = note["category"].(map[string]any)
+	if cat["empty"] != false || cat["available_after"] != float64(1500) || !strings.Contains(cat["notice"].(string), "15.00 BOB available") {
+		t.Fatalf("funded category %+v", cat)
+	}
+	// 30.00 on 20.00 overspends by 10.00.
+	c.json("POST", "/v1/notes", map[string]string{"text": "cena 30 bs"}, bearer, &note)
+	cat = note["category"].(map[string]any)
+	if cat["empty"] != true || cat["available_after"] != float64(-1000) || !strings.Contains(cat["notice"].(string), "overspends it by 10.00 BOB") {
+		t.Fatalf("overspending note %+v", cat)
+	}
+
+	// Confirming it reports Ready to Assign as a cover source.
+	var res map[string]any
+	c.json("POST", "/v1/drafts/"+itoa(int64(note["id"].(float64)))+"/confirm", map[string]any{"account_id": acct["id"], "category_id": comida["id"], "amount": 3000}, nil, &res)
+	if res["overspent"] != true || res["ready_to_assign"] != float64(47700) {
+		t.Fatalf("confirm %+v", res)
 	}
 }
