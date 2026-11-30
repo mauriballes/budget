@@ -58,6 +58,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /v1/tokens/{id}", s.requireUser(s.deleteToken))
 
 	mux.HandleFunc("POST /v1/notes", s.requireAgent(s.createNote))
+	mux.HandleFunc("POST /mcp", s.requireAgent(s.mcp))
+	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "POST")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	})
 	mux.HandleFunc("POST /v1/suggest", s.requireUser(s.suggestCategory))
 	mux.HandleFunc("GET /v1/drafts", s.requireUser(s.listDrafts))
 	mux.HandleFunc("POST /v1/drafts/{id}/confirm", s.requireUser(s.confirmDraft))

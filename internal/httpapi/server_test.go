@@ -1110,3 +1110,131 @@ func TestNoteKeepsExplicitCurrencyWithBadAmount(t *testing.T) {
 		t.Fatalf("offered %v", offered)
 	}
 }
+
+func TestMCP(t *testing.T) {
+	ts := setup(t) // Jev Fake always answers "Groceries (BOB)"
+	c := loginAdmin(t, ts)
+	var acct, g, groc, fun, old, snacks, tok, out map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Banco", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-01-01"}, nil, &acct)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Hogar"}, nil, &g)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Groceries", "currency": "BOB"}, nil, &groc)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Fun", "currency": "BOB"}, nil, &fun)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Old", "currency": "BOB"}, nil, &old)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Snacks", "currency": "USD"}, nil, &snacks)
+	c.json("PATCH", "/v1/categories/"+itoa(int64(old["id"].(float64))), map[string]any{"hidden": true}, nil, &out)
+	c.json("POST", "/v1/assign", map[string]any{"category_id": fun["id"], "month": time.Now().In(laPazTZ()).Format("2006-01"), "amount": 2000}, nil, &out)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "puck"}, nil, &tok)
+	bearer := map[string]string{"Authorization": "Bearer " + tok["token"].(string)}
+
+	call := func(cl *client, h map[string]string, method string, params any) map[string]any {
+		t.Helper()
+		var res map[string]any
+		if st := cl.json("POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, h, &res); st != 200 {
+			t.Fatalf("%s: %d %+v", method, st, res)
+		}
+		return res
+	}
+	tool := func(cl *client, h map[string]string, name string, args any) (string, map[string]any) {
+		t.Helper()
+		res := call(cl, h, "tools/call", map[string]any{"name": name, "arguments": args})["result"].(map[string]any)
+		text := res["content"].([]any)[0].(map[string]any)["text"].(string)
+		if res["isError"] == true {
+			return text, nil
+		}
+		return text, res["structuredContent"].(map[string]any)
+	}
+
+	// Only an agent token opens /mcp: the session cookie alone is refused.
+	if st := c.json("POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}, nil, nil); st != 401 {
+		t.Fatalf("cookie on /mcp: %d", st)
+	}
+	if st := newClient(t, ts.URL).json("POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}, nil, nil); st != 401 {
+		t.Fatalf("no token on /mcp: %d", st)
+	}
+	if st := c.json("GET", "/mcp", nil, bearer, nil); st != 405 {
+		t.Fatalf("GET /mcp: %d", st)
+	}
+
+	init := call(c, bearer, "initialize", map[string]any{"protocolVersion": "2025-06-18"})["result"].(map[string]any)
+	if init["protocolVersion"] != "2025-06-18" || init["capabilities"].(map[string]any)["tools"] == nil {
+		t.Fatalf("initialize %+v", init)
+	}
+	if v := call(c, bearer, "initialize", map[string]any{"protocolVersion": "1999-01-01"})["result"].(map[string]any)["protocolVersion"]; v != mcpVersions[0] {
+		t.Fatalf("unsupported version answered %v", v)
+	}
+	if st := c.json("POST", "/mcp", map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"}, bearer, nil); st != 202 {
+		t.Fatalf("notification: %d", st)
+	}
+	if e := call(c, bearer, "resources/list", nil)["error"].(map[string]any); e["code"] != float64(-32601) {
+		t.Fatalf("unknown method %+v", e)
+	}
+	var names []string
+	for _, raw := range call(c, bearer, "tools/list", nil)["result"].(map[string]any)["tools"].([]any) {
+		names = append(names, raw.(map[string]any)["name"].(string))
+	}
+	if strings.Join(names, ",") != "add_note,list_categories,ready_to_assign" {
+		t.Fatalf("tools %v", names)
+	}
+
+	// add_note saves a draft like /v1/notes and says the category is empty.
+	text, note := tool(c, bearer, "add_note", map[string]any{"text": "mercado 25 bs"})
+	if note["suggested_category_id"] != groc["id"] || note["amount"] != float64(2500) || note["status"] != "pending" {
+		t.Fatalf("add_note %+v", note)
+	}
+	if !strings.Contains(text, "Draft saved under Groceries") || !strings.Contains(text, "no money this month") || !strings.Contains(text, "80.00 BOB") {
+		t.Fatalf("add_note text %q", text)
+	}
+	var drafts []map[string]any
+	c.json("GET", "/v1/drafts", nil, nil, &drafts)
+	if len(drafts) != 1 || drafts[0]["id"] != note["id"] {
+		t.Fatalf("drafts %+v", drafts)
+	}
+	if text, data := tool(c, bearer, "add_note", map[string]any{"text": " "}); data != nil || text != "text is required" {
+		t.Fatalf("empty note %q %+v", text, data)
+	}
+	if _, data := tool(c, bearer, "add_note", map[string]any{"txt": "typo"}); data != nil {
+		t.Fatalf("unknown argument accepted %+v", data)
+	}
+
+	// Empty, visible categories only: not the funded Fun, not the hidden Old.
+	catNames := func(data map[string]any) string {
+		var ns []string
+		for _, raw := range data["categories"].([]any) {
+			ns = append(ns, raw.(map[string]any)["name"].(string))
+		}
+		return strings.Join(ns, ",")
+	}
+	text, data := tool(c, bearer, "list_categories", map[string]any{"empty_only": true})
+	if catNames(data) != "Groceries,Snacks" || !strings.Contains(text, "Hogar / Groceries: 0.00 BOB available (empty)") {
+		t.Fatalf("empty categories %q %+v", text, data)
+	}
+	if _, data := tool(c, bearer, "list_categories", map[string]any{"currency": "BOB"}); catNames(data) != "Groceries,Fun" {
+		t.Fatalf("BOB categories %+v", data)
+	}
+
+	// Ready to Assign = 100.00 inflow - 20.00 assigned, the same as the plan.
+	text, _ = tool(c, bearer, "ready_to_assign", nil)
+	var plan map[string]any
+	c.json("GET", "/v1/plan?month="+time.Now().In(laPazTZ()).Format("2006-01"), nil, nil, &plan)
+	if text != "Ready to Assign: 80.00 BOB, 0.00 USD." || rtaOf(plan, "BOB") != 8000 {
+		t.Fatalf("ready_to_assign %q, plan %d", text, rtaOf(plan, "BOB"))
+	}
+
+	// Another user's token sees none of this.
+	other := newClient(t, ts.URL)
+	var u, otok map[string]any
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	c.json("POST", "/v1/admin/users/"+itoa(int64(u["id"].(float64)))+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	other.json("POST", "/v1/tokens", map[string]string{"name": "o"}, nil, &otok)
+	obearer := map[string]string{"Authorization": "Bearer " + otok["token"].(string)}
+	if text, data := tool(other, obearer, "list_categories", nil); len(data["categories"].([]any)) != 0 || text != time.Now().In(laPazTZ()).Format("2006-01")+"\nNo categories match." {
+		t.Fatalf("other user's categories %q %+v", text, data)
+	}
+	if text, _ := tool(other, obearer, "ready_to_assign", nil); text != "Ready to Assign: 0.00 BOB, 0.00 USD." {
+		t.Fatalf("other user's RTA %q", text)
+	}
+	if _, data := tool(other, obearer, "add_note", map[string]any{"text": "x 5 bs"}); data["suggested_category_id"] != nil || data["category"] != nil {
+		t.Fatalf("other user's note used my categories %+v", data)
+	}
+}

@@ -23,9 +23,20 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 		writeErr(w, err)
 		return
 	}
-	amount, cur, perr := notes.Parse(body.Text, body.Currency)
-	if cur == nil && body.AccountID != nil {
-		if a, err := s.Ledger.GetAccount(u.ID, *body.AccountID); err == nil {
+	res, err := s.addNote(u.ID, body.Text, body.AccountID, body.Currency)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, res)
+}
+
+// addNote is the notes door, shared by POST /v1/notes and the MCP add_note
+// tool: parse, ask Jev, save a draft. Nothing posts to the ledger.
+func (s *Server) addNote(userID int64, text string, accountID *int64, currency *string) (*noteResponse, error) {
+	amount, cur, perr := notes.Parse(text, currency)
+	if cur == nil && accountID != nil {
+		if a, err := s.Ledger.GetAccount(userID, *accountID); err == nil {
 			c := a.Currency
 			cur = &c
 			if perr != nil && *perr == "could not detect currency" {
@@ -36,13 +47,13 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 	// Jev runs even without an amount ("desayuno con queso y una coca"): the
 	// user types the amount on confirm, but the category is already picked.
 	var suggested *int64
-	if strings.TrimSpace(body.Text) != "" {
-		suggested = s.suggest(u.ID, body.Text, cur)
+	if strings.TrimSpace(text) != "" {
+		suggested = s.suggest(userID, text, cur)
 	}
 	if cur == nil && suggested != nil {
 		// No currency in the note: the suggested category's currency is the
 		// best guess, and the user still confirms it.
-		if c, err := s.Ledger.GetCategory(u.ID, *suggested); err == nil {
+		if c, err := s.Ledger.GetCategory(userID, *suggested); err == nil {
 			cc := c.Currency
 			cur = &cc
 			if perr != nil && *perr == "could not detect currency" {
@@ -50,12 +61,11 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 			}
 		}
 	}
-	d, err := s.Ledger.InsertDraft(u.ID, body.Text, amount, cur, body.AccountID, suggested, perr)
+	d, err := s.Ledger.InsertDraft(userID, text, amount, cur, accountID, suggested, perr)
 	if err != nil {
-		writeErr(w, err)
-		return
+		return nil, err
 	}
-	writeJSON(w, http.StatusCreated, noteResponse{Draft: d, Category: s.noteCategory(u.ID, d)})
+	return &noteResponse{Draft: d, Category: s.noteCategory(userID, d)}, nil
 }
 
 // noteResponse is the draft plus, when Jev suggested a category, how that

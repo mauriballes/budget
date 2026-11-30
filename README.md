@@ -33,6 +33,8 @@ Create a token in Settings after sign-in. Confirm drafts in Inbox.
 
 The note may have no amount ("desayuno con queso y una coca"): Jev still picks a category and you type the amount on confirm. The `201` response is the draft plus `category` (null when Jev had no answer): its `available` this month, `available_after` this spend, `empty`, `ready_to_assign` in its currency, and a `notice` sentence an agent can repeat to you, such as "Draft saved under Comida, but it has no money this month (0.00 BOB). You can assign from Ready to Assign (1169.10 BOB) when you confirm."
 
+MCP clients (Puck) use `POST /mcp` with the same bearer token: stateless Streamable HTTP, tools `add_note` (same as the notes door), `list_categories` (`empty_only`, `currency`), and `ready_to_assign`. Agents can save drafts and read balances, never post or move money. In Amp, add it as a remote MCP server with bearer auth.
+
 ## Danma
 
 `Dockerfile` + `.github/workflows/deploy.yml`. On the VPS, `add-app.sh --name budget --domain … --port … --image ghcr.io/<owner>/budget:latest`. Secrets: `DEPLOY_HOST`, `DEPLOY_SSH_KEY`. Runtime env: `ADMIN_EMAIL`, `SESSION_SECRET`, `TYPESAFE_API_KEY`.
