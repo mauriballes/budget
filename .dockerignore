@@ -1,6 +1,10 @@
 .git
+.amp
 data
-web/node_modules
-internal/static/dist
+node_modules
+public/build
+public/hot
+test-results
+playwright-report
 *.db
 .env
