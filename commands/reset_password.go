@@ -32,14 +32,14 @@ func (*ResetPassword) Run(ctx context.Context, c *console.Console) error {
 	if in == nil {
 		in = os.Stdin
 	}
-	if err := resetPassword(ctx, c.Args[0], in); err != nil {
+	if err := ResetPasswordFrom(ctx, c.Args[0], in); err != nil {
 		return err
 	}
 	c.Success("Password updated; existing sessions signed out.")
 	return nil
 }
 
-func resetPassword(ctx context.Context, email string, in io.Reader) error {
+func ResetPasswordFrom(ctx context.Context, email string, in io.Reader) error {
 	u, err := auth.ByEmail(ctx, email)
 	if err != nil {
 		return fmt.Errorf("no user %q: %w", email, err)
@@ -48,5 +48,5 @@ func resetPassword(ctx context.Context, email string, in io.Reader) error {
 	if err != nil && err != io.EOF {
 		return err
 	}
-	return auth.SetPassword(ctx, u.ID, strings.TrimRight(line, "\r\n"), "")
+	return auth.SetPassword(ctx, u.ID, strings.TrimRight(line, "\r\n"))
 }

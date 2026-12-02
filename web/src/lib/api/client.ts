@@ -10,11 +10,19 @@ export class ApiError extends Error {
 
 type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown };
 
+function xsrfToken(): string {
+	const cookie = document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='));
+	return cookie ? decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) : '';
+}
+
 export async function request<T>(path: string, { method = 'GET', body }: Options = {}): Promise<T> {
+	const headers: Record<string, string> = { Accept: 'application/json' };
+	if (body !== undefined) headers['Content-Type'] = 'application/json';
+	if (method !== 'GET') headers['X-XSRF-TOKEN'] = xsrfToken();
 	const res = await fetch(path, {
 		method,
 		credentials: 'include',
-		headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+		headers,
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
 	const text = await res.text();

@@ -143,7 +143,7 @@ func SetStatus(ctx context.Context, id int64, status string) error {
 	return nil
 }
 
-func SetPassword(ctx context.Context, userID int64, password, keepSession string) error {
+func SetPassword(ctx context.Context, userID int64, password string) error {
 	if len(password) < 8 {
 		return fmt.Errorf("password must be at least 8 characters")
 	}
@@ -151,56 +151,14 @@ func SetPassword(ctx context.Context, userID int64, password, keepSession string
 	if err != nil {
 		return err
 	}
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		res, err := db.From(ctx).ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, string(hash), userID)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
-		}
-		_, err = db.From(ctx).ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND id != ?`, userID, keepSession)
+	res, err := db.From(ctx).ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, string(hash), userID)
+	if err != nil {
 		return err
-	})
-}
-
-func CreateSession(ctx context.Context, userID int64, ttl time.Duration) (string, time.Time, error) {
-	id, err := randomHex(32)
-	if err != nil {
-		return "", time.Time{}, err
 	}
-	exp := time.Now().UTC().Add(ttl)
-	_, err = db.From(ctx).ExecContext(ctx, `INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`, id, userID, exp.Format(time.RFC3339))
-	return id, exp, err
-}
-
-func UserForSession(ctx context.Context, id string) (*User, error) {
-	var userID int64
-	var expStr string
-	err := db.From(ctx).QueryRowContext(ctx, `SELECT user_id, expires_at FROM sessions WHERE id = ?`, id).Scan(&userID, &expStr)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrUnauthorized
-		}
-		return nil, err
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
 	}
-	exp, err := time.Parse(time.RFC3339, expStr)
-	if err != nil || time.Now().UTC().After(exp) {
-		return nil, ErrUnauthorized
-	}
-	u, err := ByID(ctx, userID)
-	if err != nil {
-		return nil, ErrUnauthorized
-	}
-	if u.Status != "active" {
-		return nil, ErrUnauthorized
-	}
-	return u, nil
-}
-
-func DeleteSession(ctx context.Context, id string) error {
-	_, err := db.From(ctx).ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
-	return err
+	return nil
 }
 
 func CreateToken(ctx context.Context, userID int64, name string) (plaintext string, prefix string, err error) {

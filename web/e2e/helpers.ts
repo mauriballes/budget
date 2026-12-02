@@ -9,7 +9,14 @@ export const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Pa
 let n = 0;
 export const uniqueEmail = (tag: string) => `${tag}-${Date.now()}-${process.pid}-${n++}@e2e.test`;
 
+export async function xsrf(req: APIRequestContext) {
+	const find = async () => (await req.storageState()).cookies.find((c) => c.name === 'XSRF-TOKEN')?.value;
+	if (!(await find())) await req.get('/');
+	return decodeURIComponent((await find()) ?? '');
+}
+
 async function call<T>(req: APIRequestContext, method: 'GET' | 'POST' | 'DELETE', path: string, data?: unknown, headers?: Record<string, string>) {
+	if (method !== 'GET') headers = { 'X-XSRF-TOKEN': await xsrf(req), ...headers };
 	const res = await req.fetch(path, { method, data, headers });
 	const text = await res.text();
 	if (!res.ok()) throw new Error(`${method} ${path} -> ${res.status()}: ${text}`);
@@ -26,7 +33,7 @@ export function api(page: Page) {
 }
 
 export async function signInAdmin(req: APIRequestContext) {
-	const res = await req.post('/v1/auth/register', { data: ADMIN });
+	const res = await req.post('/v1/auth/register', { data: ADMIN, headers: { 'X-XSRF-TOKEN': await xsrf(req) } });
 	if (!res.ok() && res.status() !== 409) throw new Error(`admin register ${res.status()}`);
 	await call(req, 'POST', '/v1/auth/login', ADMIN);
 }

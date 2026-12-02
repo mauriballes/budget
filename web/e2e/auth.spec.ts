@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, signInNewUser, uniqueEmail } from './helpers';
+import { ADMIN, signInNewUser, uniqueEmail, xsrf } from './helpers';
 
 async function register(page: import('@playwright/test').Page, email: string) {
 	await page.goto('/login');
@@ -20,7 +20,7 @@ async function signIn(page: import('@playwright/test').Page, email: string, pass
 async function adminActs(browser: import('@playwright/test').Browser, email: string, action: 'Approve' | 'Reject') {
 	const ctx = await browser.newContext();
 	const page = await ctx.newPage();
-	const res = await page.request.post('/v1/auth/register', { data: ADMIN });
+	const res = await page.request.post('/v1/auth/register', { data: ADMIN, headers: { 'X-XSRF-TOKEN': await xsrf(page.request) } });
 	expect([201, 409]).toContain(res.status());
 	await signIn(page, ADMIN.email, ADMIN.password);
 	await page.getByRole('link', { name: 'Admin' }).click();
