@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-12-02 (recorded from code comments)
 
-`web/AGENTS.md` holds the UI rules. These are the product and layout decisions behind specific screens.
+`resources/js/AGENTS.md` holds the UI rules. These are the product and layout decisions behind specific screens.
 
 ## Phone first for the daily loop
 
@@ -20,6 +20,6 @@ Status: accepted, 2026-12-02 (recorded from code comments)
 
 ## e2e
 
-- Setup goes through `/v1` (fast, exact) on the page's own cookies, so API setup and the UI share one session; the step under test goes through the UI.
+- Setup goes through `/v1` (fast, exact) on the page's own cookies and XSRF token, so API setup and the UI share one session; the step under test goes through the UI.
 - Every test makes its own users, so tests never share ledger state.
 - The `phone` project (Pixel 7) runs only tests tagged `@phone`: the daily loop.

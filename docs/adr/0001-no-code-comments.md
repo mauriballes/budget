@@ -15,9 +15,9 @@ Source code carries no comments. Knowledge goes where it stays true:
 - A shortcut that should be fixed: a GitHub issue, not a comment beside it.
 - How to run something: `README.md`, a skill, or the command's usage text.
 
-`web/scripts/no-comments.mjs` enforces this for `.go`, `.ts`, `.js`, `.mjs`, `.svelte`, and `.css` files, in CI and on deploy (`npm run lint:comments`). It ratchets: `web/scripts/comment-baseline.json` lists how many comments each file may still have. A file over its count fails; a file under its count also fails until the baseline is lowered with `npm run lint:comments -- update`, which refuses to raise any count.
+`scripts/no-comments.mjs` enforces this for `.go`, `.ts`, `.js`, `.mjs`, `.svelte`, and `.css` files, in CI and on deploy (`npm run lint:comments`). It ratchets: `scripts/comment-baseline.json` lists how many comments each file may still have. A file over its count fails; a file under its count also fails until the baseline is lowered with `npm run lint:comments -- update`, which refuses to raise any count.
 
-Not counted: generated code (`web/src/lib/components/ui/`, `internal/static/dist/`) and tool directives that change behavior (`//go:embed`, `//go:build`, `/// <reference>`, `@ts-expect-error`, `svelte-ignore`).
+Not counted: generated code (`resources/js/components/ui/`, `public/build/`) and tool directives that change behavior (`//go:embed`, `//go:build`, `/// <reference>`, `@ts-expect-error`, `svelte-ignore`).
 
 The `delete-comment` skill in `.agents/skills/` repeats the cleanup: categorise each remaining comment, delete it, file issues for excuses, and move decisions here.
 

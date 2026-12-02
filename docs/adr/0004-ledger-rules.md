@@ -6,8 +6,8 @@ The product spec and `AGENTS.md` hold the core rules (minor units, no currency m
 
 ## Transactions
 
-- `Store.InTx` runs a function on a `Store` bound to one database transaction and commits only if it returns nil. Called inside another `InTx`, it joins the outer transaction instead of nesting.
-- The SQLite pool has one connection, so code inside `InTx` must run every query through the bound transaction. Nothing enforces this yet: https://github.com/mauriballes/budget/issues/3.
+- Ledger functions take `ctx` and run every query on `db.From(ctx)`. Multi-row writes wrap their work in `db.Transaction(ctx, func(ctx) …)` (or `db.TransactionValue`); queries made with the inner `ctx` join that transaction, and a nested call becomes a savepoint.
+- The SQLite pool has one connection, so code inside a transaction must use the inner `ctx`, never the outer request. Shadowing the name `ctx` in the callback keeps that easy; nothing else enforces it (https://github.com/mauriballes/budget/issues/3).
 - `Cover` writes both assignment rows in one database transaction.
 
 ## Money in and out of Ready to Assign

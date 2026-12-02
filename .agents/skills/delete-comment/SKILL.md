@@ -5,17 +5,16 @@ description: Sweeps code comments out of the budget repo. Categorises each comme
 
 # Deleting comments
 
-Comments are banned (`docs/adr/0001-no-code-comments.md`). `web/scripts/no-comments.mjs` finds them and `web/scripts/comment-baseline.json` is the ratchet: how many each file may still hold.
+Comments are banned (`docs/adr/0001-no-code-comments.md`). `scripts/no-comments.mjs` finds them and `scripts/comment-baseline.json` is the ratchet: how many each file may still hold.
 
 ## 1. List
 
 ```bash
-cd web
 npm run lint:comments -- list        # path:line: text, plus the line count deleting them all would shed
 npm run lint:comments -- json        # same, with ownLine and linesShed per comment
 ```
 
-Consecutive `//` lines count as one comment. Generated code (`web/src/lib/components/ui/`, `internal/static/dist/`) and directives (`//go:embed`, `@ts-expect-error`, `svelte-ignore`, `/// <reference>`) are not comments here; leave them.
+Consecutive `//` lines count as one comment. Generated code (`resources/js/components/ui/`, `public/build/`) and directives (`//go:embed`, `@ts-expect-error`, `svelte-ignore`, `/// <reference>`) are not comments here; leave them.
 
 ## 2. Categorise each comment
 
@@ -40,10 +39,10 @@ A comment that names a test's scenario is usually a tautology once the test name
 ## 4. Ratchet and verify
 
 ```bash
-cd web && npm run lint:comments -- update   # lowers the baseline; refuses to raise any file
-npm run lint:comments                        # must pass
-cd .. && go vet ./... && go test ./...
-cd web && npm run check && npm run build     # commit internal/static/dist if it changed
+npm run lint:comments -- update   # lowers the baseline; refuses to raise any file
+npm run lint:comments             # must pass
+go vet ./... && go test ./...
+npm run check && npm run build
 ```
 
 `check` fails both when a file gains comments and when it loses some without `update`, so every sweep locks in its progress. If you cannot finish the sweep, delete what you categorised, run `update`, and leave the rest in the baseline.

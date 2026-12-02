@@ -6,18 +6,21 @@ See [docs/superpowers/specs/2026-11-11-budget-design.md](docs/superpowers/specs/
 
 ## Run locally
 
+Go 1.27.4 and Node 22. Built on [Laravel Go](https://laravel.com/go) with Inertia + Svelte.
+
 ```bash
+npm install && npm run build
 export ADMIN_EMAIL=you@example.com
 export SESSION_SECRET=dev
 export TYPESAFE_API_KEY=  # optional; drafts still work without Jev
 export DATA_DIR=./data
 export PORT=8080
-go run ./cmd/app
+go run . migrate --force && go run .
 ```
 
-UI: `cd web && npm install && npm run build`, then reload. Dev: run Go, then `cd web && npm run dev` (Vite proxies `/v1`). E2E: `cd web && npx playwright install chromium && npm run test:e2e`.
+Dev: run Go as above and `npm run dev` in another terminal; pages load assets from Vite while it runs. E2E: `npx playwright install chromium && npm run test:e2e`.
 
-Contributors and agents: see `AGENTS.md` and `web/AGENTS.md`.
+Contributors and agents: see `AGENTS.md` and `resources/js/AGENTS.md`.
 
 ## Door
 
@@ -37,7 +40,9 @@ MCP clients (Puck) use `POST /mcp` with the same bearer token: stateless Streama
 
 ## Danma
 
-`Dockerfile` + `.github/workflows/deploy.yml`. On the VPS, `add-app.sh --name budget --domain … --port … --image ghcr.io/<owner>/budget:latest`. Secrets: `DEPLOY_HOST`, `DEPLOY_SSH_KEY`. Runtime env: `ADMIN_EMAIL`, `SESSION_SECRET`, `TYPESAFE_API_KEY`.
+`Dockerfile` + `.github/workflows/deploy.yml`. On the VPS, `add-app.sh --name budget --domain … --port … --image ghcr.io/<owner>/budget:latest`. Secrets: `DEPLOY_HOST`, `DEPLOY_SSH_KEY`. Runtime env: `ADMIN_EMAIL`, `SESSION_SECRET`, `TYPESAFE_API_KEY` (the image sets `PORT=8080` and `DATA_DIR=/data`). Optional: `APP_URL=https://<domain>` to reject requests for other hosts, and `APP_KEY` (`base64:` + 32 random bytes) to stop deriving the encryption key from `SESSION_SECRET`.
+
+The container runs `/app serve-migrated`: it applies pending migrations, then serves. The first Laravel deploy adopts the existing database in place (see `docs/adr/0008-laravel-go.md`); everyone signs in once, and agent tokens keep working.
 
 ## Moving in from YNAB
 
