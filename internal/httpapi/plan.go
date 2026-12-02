@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
+	"app/internal/auth"
 )
 
 func (s *Server) plan(w http.ResponseWriter, r *http.Request, u *auth.User) {

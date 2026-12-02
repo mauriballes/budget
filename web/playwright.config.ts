@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const APP_PORT = 8181;
 const STUB_PORT = 8191;
 const dataDir = join(tmpdir(), `budget-e2e-${APP_PORT}`);
-const app = process.env.E2E_BINARY ?? 'go run ./cmd/app';
+const app = process.env.E2E_BINARY ?? 'go run .';
 
 export const ADMIN_EMAIL = 'admin@e2e.test';
 
@@ -37,6 +37,9 @@ export default defineConfig({
 			timeout: 120_000,
 			env: {
 				PORT: String(APP_PORT),
+				SERVER_PORT: String(APP_PORT),
+				APP_URL: `http://127.0.0.1:${APP_PORT}`,
+				APP_KEY: 'base64:Cu95C7t/sCN3hAxsvkUbzRLHKdvZ0FSI/t8W8GpnMFo=',
 				DATA_DIR: dataDir,
 				ADMIN_EMAIL,
 				SESSION_SECRET: 'e2e',

@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/mauriballes/budget/internal/money"
+	"app/internal/money"
 )
 
 type Plan struct {

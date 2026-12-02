@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/db"
+	"app/internal/auth"
+	"app/internal/db"
 )
 
 func TestResetPassword(t *testing.T) {

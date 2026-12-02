@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/db"
-	"github.com/mauriballes/budget/internal/jev"
-	"github.com/mauriballes/budget/internal/ledger"
+	"app/internal/auth"
+	"app/internal/db"
+	"app/internal/jev"
+	"app/internal/ledger"
 )
 
 var errJevDown = errors.New("jev down")

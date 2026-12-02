@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mauriballes/budget/internal/money"
+	"app/internal/money"
 )
 
 type Account struct {

@@ -1,10 +1,13 @@
 services:
   api:
-    command: go run ./cmd/app
+    command: go run .
     port: 8080
     health: /healthz
     env:
       DATA_DIR: ./data
+      SERVER_PORT: "8080"
+      APP_URL: http://localhost:8080
+      APP_KEY: base64:Cu95C7t/sCN3hAxsvkUbzRLHKdvZ0FSI/t8W8GpnMFo=
       ADMIN_EMAIL: admin@example.com
       SESSION_SECRET: dev
   web:

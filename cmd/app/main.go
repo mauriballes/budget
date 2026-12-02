@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/db"
-	"github.com/mauriballes/budget/internal/httpapi"
-	"github.com/mauriballes/budget/internal/jev"
-	"github.com/mauriballes/budget/internal/ledger"
+	"app/internal/auth"
+	"app/internal/db"
+	"app/internal/httpapi"
+	"app/internal/jev"
+	"app/internal/ledger"
 )
 
 func main() {

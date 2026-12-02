@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/mauriballes/budget/internal/auth"
+	"app/internal/auth"
 )
 
 func (s *Server) listCategories(w http.ResponseWriter, r *http.Request, u *auth.User) {

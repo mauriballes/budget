@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/money"
+	"app/internal/auth"
+	"app/internal/money"
 )
 
 var mcpVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}

@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mauriballes/budget/internal/money"
+	"app/internal/money"
 )
 
 var amountRe = regexp.MustCompile(`(?i)(\d+(?:[.,]\d{1,2})?)`)

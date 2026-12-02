@@ -13,7 +13,7 @@ RUN go mod download
 COPY . .
 COPY --from=web /src/internal/static/dist ./internal/static/dist
 ENV CGO_ENABLED=0
-RUN go build -o /out/app ./cmd/app
+RUN go build -o /out/app .
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/app /app

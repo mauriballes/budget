@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/db"
-	"github.com/mauriballes/budget/internal/ledger"
+	"app/internal/auth"
+	"app/internal/db"
+	"app/internal/ledger"
 )
 
 var march = time.Date(2026, 3, 15, 12, 0, 0, 0, time.UTC)

@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/ledger"
+	"app/internal/auth"
+	"app/internal/ledger"
 )
 
 func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request, u *auth.User) {

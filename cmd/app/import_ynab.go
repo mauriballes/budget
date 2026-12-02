@@ -9,9 +9,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/ledger"
-	"github.com/mauriballes/budget/internal/ynab"
+	"app/internal/auth"
+	"app/internal/ledger"
+	"app/internal/ynab"
 )
 
 const importUsage = "usage: YNAB_PAT=... app import-ynab <email> [--plan <id>]... [--dry-run]"

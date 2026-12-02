@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mauriballes/budget/internal/money"
+	"app/internal/money"
 )
 
 type Group struct {

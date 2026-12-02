@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/ledger"
-	"github.com/mauriballes/budget/internal/money"
-	"github.com/mauriballes/budget/internal/notes"
+	"app/internal/auth"
+	"app/internal/ledger"
+	"app/internal/money"
+	"app/internal/notes"
 )
 
 func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User) {

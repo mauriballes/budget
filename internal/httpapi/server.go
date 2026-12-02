@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
-	"github.com/mauriballes/budget/internal/jev"
-	"github.com/mauriballes/budget/internal/ledger"
-	"github.com/mauriballes/budget/internal/static"
+	"app/internal/auth"
+	"app/internal/jev"
+	"app/internal/ledger"
+	"app/internal/static"
 )
 
 type Server struct {

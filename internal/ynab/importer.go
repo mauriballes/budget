@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/mauriballes/budget/internal/ledger"
+	"app/internal/ledger"
 )
 
 var ErrMismatch = errors.New("imported numbers do not match YNAB")

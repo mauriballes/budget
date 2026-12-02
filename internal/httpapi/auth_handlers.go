@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mauriballes/budget/internal/auth"
+	"app/internal/auth"
 	"golang.org/x/crypto/bcrypt"
 )
 

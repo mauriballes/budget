@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/mauriballes/budget/internal/auth"
+	"app/internal/auth"
 )
 
 func resetPassword(conn *sql.DB, email string, in io.Reader) error {
