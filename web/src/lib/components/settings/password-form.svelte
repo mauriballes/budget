@@ -5,7 +5,6 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { attempt } from '#lib/notify.js';
 
-	// Changing the password keeps this session and signs out every other one.
 	let current = $state('');
 	let next = $state('');
 	let confirm = $state('');

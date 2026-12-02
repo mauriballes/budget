@@ -14,8 +14,6 @@
 	import { budget } from '#lib/state/budget.svelte.js';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 
-	// A typed transaction on one account. Outflows need a category; inflows go
-	// to Ready to Assign unless a category is picked.
 	let { account, onsaved }: { account: Account; onsaved: () => void } = $props();
 
 	const RTA = 'rta';
@@ -34,8 +32,6 @@
 		if (categoryId && !items.some((i) => i.value === categoryId)) categoryId = '';
 	});
 
-	// Jev only fills in the category from the payee; nothing saves until Save.
-	// A late answer is dropped if the payee or category changed meanwhile, or a save happened.
 	let suggesting = $state(false);
 	let request = 0;
 	async function suggest() {

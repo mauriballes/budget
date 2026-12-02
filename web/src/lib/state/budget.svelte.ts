@@ -4,9 +4,6 @@ import { getPlan } from '#lib/api/plan.js';
 import type { Account, Category, Currency, Draft, Plan } from '#lib/api/types.js';
 import { thisMonth } from '#lib/money.js';
 
-// Data more than one screen needs: the shell header (month, Ready to Assign),
-// the sidebar (accounts, inbox count), and the plan/inbox/accounts pages.
-// Pages call refresh() after any change to the ledger.
 class Budget {
 	month = $state(thisMonth());
 	plan = $state<Plan | null>(null);

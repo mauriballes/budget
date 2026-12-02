@@ -17,7 +17,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci && npm run check && npm run build
+      - run: npm ci && npm run check && npm run lint:comments && npm run build
         working-directory: web
       - run: go build -o /tmp/budget ./cmd/app
       - run: npx playwright install --with-deps chromium

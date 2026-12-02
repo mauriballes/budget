@@ -7,7 +7,6 @@
 
 	let { transactions }: { transactions: Transaction[] } = $props();
 
-	// Newest first: latest date on top, and within a day the latest entered.
 	const rows = $derived(
 		[...transactions].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1))
 	);

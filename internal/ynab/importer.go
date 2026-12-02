@@ -9,25 +9,16 @@ import (
 	"github.com/mauriballes/budget/internal/ledger"
 )
 
-// ErrMismatch means the imported numbers did not match YNAB; nothing was written.
 var ErrMismatch = errors.New("imported numbers do not match YNAB")
 
 var errDryRun = errors.New("dry run")
 
-// Report says what an import did, per currency, and every number that
-// differs from YNAB. Committed is false after a dry run or any failure.
 type Report struct {
 	Counts      map[string]map[string]int
 	Differences []string
 	Committed   bool
 }
 
-// Import writes plans (at most one per currency, BOB or USD) into an empty
-// user's ledger in one transaction, then compares account balances, every
-// category's available in every YNAB month up to the current one, and Ready
-// to Assign with YNAB.
-// Any difference, error, or dryRun rolls everything back. now decides which
-// months are finished, in America/La_Paz.
 func Import(st *ledger.Store, userID int64, plans []*Plan, now time.Time, dryRun bool) (*Report, error) {
 	seen := map[string]bool{}
 	for _, p := range plans {
@@ -92,13 +83,12 @@ type planImport struct {
 	current string
 	counts  map[string]int
 
-	accounts  map[string]int64 // YNAB account id -> ours, on-budget only
+	accounts  map[string]int64
 	offBudget map[string]bool
-	cats      map[string]int64 // YNAB category id -> ours
-	rta       string           // YNAB "Inflow: Ready to Assign" category id
+	cats      map[string]int64
+	rta       string
 }
 
-// minor turns milliunits into minor units (cents, centavos).
 func minor(milli int64) (int64, error) {
 	if milli%10 != 0 {
 		return 0, fmt.Errorf("amount %d milliunits is not a whole cent", milli)
@@ -124,7 +114,6 @@ func (im *planImport) run() error {
 	if err := im.importAssignments(); err != nil {
 		return err
 	}
-	// Close accounts last: closing needs a zero balance.
 	for _, a := range im.p.Accounts {
 		if a.Deleted || !a.OnBudget || !a.Closed {
 			continue
@@ -168,7 +157,6 @@ func (im *planImport) importCategories() error {
 		if g.Deleted {
 			continue
 		}
-		// YNAB's own groups; credit card accounts are refused in importAccounts.
 		if g.Name == "Internal Master Category" || g.Name == "Credit Card Payments" {
 			internal[g.ID] = true
 			continue
@@ -238,7 +226,6 @@ func (im *planImport) importTransactions() error {
 		if t.Memo != nil {
 			memo = *t.Memo
 		}
-		// Both accounts on budget: one Transfer for YNAB's two rows.
 		if t.TransferAccountID != nil && !im.offBudget[*t.TransferAccountID] {
 			if transferDone[t.ID] {
 				continue
@@ -246,7 +233,6 @@ func (im *planImport) importTransactions() error {
 			if t.TransferTransactionID != nil {
 				transferDone[*t.TransferTransactionID] = true
 			}
-			// Each YNAB row keeps its own memo on its own side.
 			from, to := im.accounts[t.AccountID], im.accounts[*t.TransferAccountID]
 			fromMemo, toMemo := memo, ""
 			if t.TransferTransactionID != nil {
@@ -263,15 +249,13 @@ func (im *planImport) importTransactions() error {
 			im.counts["transfers"]++
 			continue
 		}
-		// Everything else, including a transfer to an off-budget account,
-		// is a plain transaction on this account.
 		lt := ledger.Transaction{AccountID: im.accounts[t.AccountID], Amount: amt, Currency: im.cur, Date: t.Date, Memo: memo}
 		if t.PayeeID != nil {
 			lt.Payee = payees[*t.PayeeID]
 		}
 		if t.CategoryID == nil || *t.CategoryID == im.rta {
 			if amt < 0 {
-				lt.Kind = "adjustment" // money taken straight out of Ready to Assign
+				lt.Kind = "adjustment"
 			}
 			im.counts["to Ready to Assign"]++
 		} else {
@@ -289,10 +273,6 @@ func (im *planImport) importTransactions() error {
 	return nil
 }
 
-// importAssignments copies YNAB's budgeted amounts. YNAB also resets an
-// overspent category to zero the next month and takes the overspend out of
-// Ready to Assign; here an overspend stays until covered, so a finished
-// month's overspend becomes an assignment in the month after it.
 func (im *planImport) importAssignments() error {
 	for _, m := range im.p.Months {
 		month := m.Month[:7]
@@ -331,7 +311,6 @@ func nextMonth(m string) string {
 	return t.AddDate(0, 1, 0).Format("2006-01")
 }
 
-// check compares the ledger with YNAB and returns each difference.
 func (im *planImport) check() ([]string, error) {
 	var diffs []string
 	for _, a := range im.p.Accounts {
@@ -356,8 +335,6 @@ func (im *planImport) check() ([]string, error) {
 	for i, m := range months {
 		month := m.Month[:7]
 		if month > im.current {
-			// YNAB already shows future months with this month's overspends
-			// reset; here they stay red until covered, so those months differ.
 			break
 		}
 		latest = &months[i]
@@ -385,8 +362,6 @@ func (im *planImport) check() ([]string, error) {
 			}
 		}
 	}
-	// Without YNAB's current month there is nothing to check Ready to Assign
-	// against, and an incomplete response must not import.
 	if latest == nil || latest.Month[:7] != im.current {
 		return nil, fmt.Errorf("YNAB sent no data for %s; refusing an incomplete plan", im.current)
 	}

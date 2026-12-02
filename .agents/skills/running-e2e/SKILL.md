@@ -15,7 +15,7 @@ E2E_BINARY=/tmp/budget npx playwright test    # prebuilt binary, as CI does
 ```
 
 `web/playwright.config.ts` starts two servers:
-- `e2e/jev-stub.mjs` on :8191. It picks the first category whose name appears in the note, else the first category.
+- `e2e/jev-stub.mjs` on :8191. It picks the first category (by label) whose name appears in the note, else answers no choice, so the draft gets no suggestion. Same request and response shape as `internal/jev`.
 - The Go app on :8181, with a fresh `DATA_DIR` in the temp directory, `ADMIN_EMAIL=admin@e2e.test`, a dummy `TYPESAFE_API_KEY`, and `JEV_BASE_URL` pointing at the stub.
 
 The `desktop` project runs every spec. `phone` (Pixel 7) runs only tests tagged `@phone`.

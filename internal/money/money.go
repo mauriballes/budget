@@ -27,7 +27,6 @@ func (c Currency) Valid() bool {
 	return c == BOB || c == USD
 }
 
-// ParseDecimal converts a decimal string like "40", "40.5", "40,50" to minor units.
 func ParseDecimal(s string) (int64, error) {
 	s = strings.TrimSpace(s)
 	s = strings.ReplaceAll(s, ",", ".")

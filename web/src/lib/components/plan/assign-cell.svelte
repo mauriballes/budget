@@ -8,7 +8,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// Adds the amount (negative removes) from Ready to Assign to the category; Enter or ✓ applies it.
 	let { category }: { category: Category } = $props();
 	let amount = $state<number | null>(null);
 

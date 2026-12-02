@@ -168,7 +168,6 @@ func (s *Store) categoryAvailable(userID, categoryID int64, month string) (int64
 	return assigned.Int64 + activity.Int64, nil
 }
 
-// CategoryAvailable is a category's available at the end of month, as the plan shows it.
 func (s *Store) CategoryAvailable(userID, categoryID int64, month string) (int64, error) {
 	if _, err := s.GetCategory(userID, categoryID); err != nil {
 		return 0, err
@@ -176,7 +175,6 @@ func (s *Store) CategoryAvailable(userID, categoryID int64, month string) (int64
 	return s.categoryAvailable(userID, categoryID, month)
 }
 
-// ReadyToAssign is the user's unassigned money in one currency.
 func (s *Store) ReadyToAssign(userID int64, currency string) (int64, error) {
 	rta := map[string]int64{}
 	if err := s.rtaInto(userID, rta); err != nil {
@@ -185,11 +183,7 @@ func (s *Store) ReadyToAssign(userID int64, currency string) (int64, error) {
 	return rta[currency], nil
 }
 
-// TopPayees returns, per category, the user's most frequent payees (or memos) on that
-// category's transactions (at most n each). They show Jev how this user
-// files spending, from this user's own history only.
 func (s *Store) TopPayees(userID int64, n int) (map[int64][]string, error) {
-	// The payee, or the memo when there is none (a confirmed agent note keeps its text there).
 	rows, err := s.db().Query(
 		`SELECT category_id, ex FROM (
 		   SELECT category_id, date, COALESCE(NULLIF(TRIM(payee), ''), TRIM(memo)) AS ex FROM transactions

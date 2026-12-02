@@ -667,7 +667,6 @@ func TestCoverEndpoint(t *testing.T) {
 		t.Fatalf("before cover groceries=%d dining=%d", g, d)
 	}
 
-	// Rejected covers change nothing.
 	other := newClient(t, ts.URL)
 	var u map[string]any
 	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
@@ -726,7 +725,6 @@ func TestRenameAndMoveCategory(t *testing.T) {
 	other.json("POST", "/v1/auth/login", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
 	other.json("POST", "/v1/category-groups", map[string]string{"name": "Theirs"}, nil, &og)
 
-	// state returns the category's name, group and currency as the owner sees them.
 	state := func() string {
 		var cats []map[string]any
 		c.json("GET", "/v1/categories", nil, nil, &cats)
@@ -762,7 +760,6 @@ func TestRenameAndMoveCategory(t *testing.T) {
 		t.Fatalf("group renamed by a rejected request: %+v", plan["groups"])
 	}
 
-	// Rename and move: currency and money stay with the category.
 	if st := c.json("PATCH", path, map[string]any{"group_id": fun["id"], "name": "Food"}, nil, &out); st != 200 {
 		t.Fatalf("update %d %+v", st, out)
 	}
@@ -829,7 +826,7 @@ func TestChangePassword(t *testing.T) {
 }
 
 func TestHideCategoryAndCloseAccount(t *testing.T) {
-	ts := setup(t) // Jev Fake always answers "Groceries (BOB)"
+	ts := setup(t)
 	c := loginAdmin(t, ts)
 	var acct, empty, group, groc, fun, tok, out map[string]any
 	c.json("POST", "/v1/accounts", map[string]any{"name": "Main", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-11-01"}, nil, &acct)
@@ -855,17 +852,14 @@ func TestHideCategoryAndCloseAccount(t *testing.T) {
 		t.Fatalf("other user closes my account: %d", st)
 	}
 
-	// Hiding with only "hidden" keeps the name and group.
 	if st := c.json("PATCH", grocPath, map[string]any{"hidden": true}, nil, &out); st != 200 || out["hidden"] != true || out["name"] != "Groceries" {
 		t.Fatalf("hide %d %+v", st, out)
 	}
-	// Jev is never offered a hidden category, so its answer matches nothing.
 	var draft map[string]any
 	c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 50 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft)
 	if draft["suggested_category_id"] != nil {
 		t.Fatalf("hidden category suggested: %+v", draft)
 	}
-	// An overspend on Fun: hidden Groceries with nothing in it is not a cover source.
 	var res map[string]any
 	c.json("POST", "/v1/drafts/"+itoa(int64(draft["id"].(float64)))+"/confirm", map[string]any{"account_id": acct["id"], "category_id": fun["id"], "amount": 5000, "date": "2026-11-10"}, nil, &res)
 	if res["overspent"] != true {
@@ -874,7 +868,6 @@ func TestHideCategoryAndCloseAccount(t *testing.T) {
 	if n := len(res["cover_candidates"].([]any)); n != 0 {
 		t.Fatalf("hidden empty category offered as cover: %+v", res["cover_candidates"])
 	}
-	// Unhide comes back.
 	if st := c.json("PATCH", grocPath, map[string]any{"hidden": false}, nil, &out); st != 200 || out["hidden"] != false {
 		t.Fatalf("unhide %d %+v", st, out)
 	}
@@ -882,7 +875,6 @@ func TestHideCategoryAndCloseAccount(t *testing.T) {
 		t.Fatalf("rename still works %d %+v", st, out)
 	}
 
-	// Closing needs a zero balance; Main still holds money.
 	if st := c.json("PATCH", acctPath, map[string]any{"closed": true}, nil, &out); st != 400 {
 		t.Fatalf("closed an account with money: %d %+v", st, out)
 	}
@@ -899,7 +891,6 @@ func TestHideCategoryAndCloseAccount(t *testing.T) {
 	}
 }
 
-// recorder answers like jev.Fake and keeps the choices it was offered.
 type recorder struct {
 	choice  string
 	offered *[]string
@@ -933,22 +924,18 @@ func TestSuggestCategory(t *testing.T) {
 	other.json("POST", "/v1/category-groups", map[string]string{"name": "Theirs"}, nil, &og)
 	other.json("POST", "/v1/categories", map[string]any{"group_id": og["id"], "name": "Groceries", "currency": "BOB"}, nil, &theirs)
 
-	// Only my visible BOB categories are offered; hidden, USD, and other users' are not.
 	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "BOB"}, nil, &out); st != 200 || out["category_id"] != grocBOB["id"] {
 		t.Fatalf("suggest %d %+v want %v", st, out, grocBOB["id"])
 	}
 	if len(offered) != 1 || offered[0] != "Groceries (BOB)" {
 		t.Fatalf("offered %v", offered)
 	}
-	// Same request with an agent token, as that token's user.
 	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "bob"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &out); st != 200 || out["category_id"] != grocBOB["id"] {
 		t.Fatalf("suggest by token %d %+v", st, out)
 	}
-	// Jev's BOB answer is not a USD category, so a USD request gets nothing.
 	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "USD"}, nil, &out); st != 200 || out["category_id"] != nil {
 		t.Fatalf("USD suggest %d %+v", st, out)
 	}
-	// The other user gets their own category, never mine.
 	if st := other.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "BOB"}, nil, &out); st != 200 || out["category_id"] != theirs["id"] {
 		t.Fatalf("other suggest %d %+v want %v", st, out, theirs["id"])
 	}
@@ -971,8 +958,6 @@ func TestSuggestWhenJevIsDown(t *testing.T) {
 	}
 }
 
-// Two visible BOB categories named Groceries: Jev's answer cannot say which,
-// so nothing is suggested instead of silently picking one.
 func TestSuggestAmbiguousNameSuggestsNothing(t *testing.T) {
 	var offered []string
 	ts := setupClassifier(t, recorder{choice: "Groceries (BOB)", offered: &offered})
@@ -985,7 +970,6 @@ func TestSuggestAmbiguousNameSuggestsNothing(t *testing.T) {
 	if st := c.json("POST", "/v1/suggest", map[string]string{"text": "Hipermaxi", "currency": "BOB"}, nil, &out); st != 200 || out["category_id"] != nil {
 		t.Fatalf("ambiguous suggest %d %+v", st, out)
 	}
-	// The notes door shares the same lookup.
 	var tok, draft map[string]any
 	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
 	c.json("POST", "/v1/notes", map[string]string{"text": "groceries 5 bs"}, map[string]string{"Authorization": "Bearer " + tok["token"].(string)}, &draft)
@@ -994,7 +978,6 @@ func TestSuggestAmbiguousNameSuggestsNothing(t *testing.T) {
 	}
 }
 
-// recordCriteria answers like jev.Fake and keeps the criteria it was given.
 type recordCriteria struct {
 	choice   string
 	criteria *map[string]string
@@ -1014,19 +997,16 @@ func TestNoteSuggestsFromHistoryAndReportsEmptyCategory(t *testing.T) {
 	c.json("POST", "/v1/category-groups", map[string]string{"name": "Hogar"}, nil, &g)
 	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Comida", "currency": "BOB"}, nil, &comida)
 	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Limpieza", "currency": "BOB"}, nil, &limpieza)
-	// History: Amarket twice and Hipermaxi once for Comida, Sapolio for Limpieza.
 	for _, p := range []struct {
 		payee string
 		cat   any
 	}{{"Amarket", comida["id"]}, {"Hipermaxi", comida["id"]}, {"Amarket", comida["id"]}, {"Sapolio", limpieza["id"]}} {
 		c.json("POST", "/v1/transactions", map[string]any{"account_id": acct["id"], "category_id": p.cat, "amount": -100, "date": "2026-01-02", "payee": p.payee}, nil, &out)
 	}
-	// Comida: 3.00 spent, 1.00 assigned in January; empty from then on.
 	c.json("POST", "/v1/assign", map[string]any{"category_id": comida["id"], "month": "2026-01", "amount": 300}, nil, &out)
 	c.json("POST", "/v1/tokens", map[string]string{"name": "puck"}, nil, &tok)
 	bearer := map[string]string{"Authorization": "Bearer " + tok["token"].(string)}
 
-	// No amount and no currency: Jev still picks, and the draft takes the category's currency.
 	var note map[string]any
 	if st := c.json("POST", "/v1/notes", map[string]string{"text": "desayuno con queso y una coca"}, bearer, &note); st != 201 {
 		t.Fatalf("note %d %+v", st, note)
@@ -1041,7 +1021,6 @@ func TestNoteSuggestsFromHistoryAndReportsEmptyCategory(t *testing.T) {
 		t.Fatalf("Limpieza criteria %q", got)
 	}
 	cat := note["category"].(map[string]any)
-	// Ready to Assign = 500.00 inflow - 3.00 assigned = 497.00.
 	if cat["available"] != float64(0) || cat["empty"] != true || cat["available_after"] != nil || cat["ready_to_assign"] != float64(49700) {
 		t.Fatalf("category %+v", cat)
 	}
@@ -1049,41 +1028,35 @@ func TestNoteSuggestsFromHistoryAndReportsEmptyCategory(t *testing.T) {
 		t.Fatalf("notice %q", cat["notice"])
 	}
 
-	// With money: 20.00 assigned now, a 5.00 note leaves 15.00 and is not empty.
 	c.json("POST", "/v1/assign", map[string]any{"category_id": comida["id"], "month": time.Now().In(laPazTZ()).Format("2006-01"), "amount": 2000}, nil, &out)
 	c.json("POST", "/v1/notes", map[string]string{"text": "almuerzo 5 bs"}, bearer, &note)
 	cat = note["category"].(map[string]any)
 	if cat["empty"] != false || cat["available_after"] != float64(1500) || !strings.Contains(cat["notice"].(string), "15.00 BOB available") {
 		t.Fatalf("funded category %+v", cat)
 	}
-	// 30.00 on 20.00 overspends by 10.00.
 	c.json("POST", "/v1/notes", map[string]string{"text": "cena 30 bs"}, bearer, &note)
 	cat = note["category"].(map[string]any)
 	if cat["empty"] != true || cat["available_after"] != float64(-1000) || !strings.Contains(cat["notice"].(string), "overspends it by 10.00 BOB") {
 		t.Fatalf("overspending note %+v", cat)
 	}
 
-	// Confirming it reports Ready to Assign as a cover source.
 	var res map[string]any
 	c.json("POST", "/v1/drafts/"+itoa(int64(note["id"].(float64)))+"/confirm", map[string]any{"account_id": acct["id"], "category_id": comida["id"], "amount": 3000}, nil, &res)
 	if res["overspent"] != true || res["ready_to_assign"] != float64(47700) {
 		t.Fatalf("confirm %+v", res)
 	}
 
-	// A confirmed note keeps its text as the memo, so Jev sees it next time.
 	c.json("POST", "/v1/notes", map[string]string{"text": "otra cosa"}, bearer, &note)
 	if got := criteria["Comida (BOB)"]; !strings.Contains(got, "cena 30 bs") {
 		t.Fatalf("confirmed note missing from history: %q", got)
 	}
 
-	// Funded confirm still reports Ready to Assign: 477.00 - 21.00 assigned = 456.00.
 	c.json("POST", "/v1/assign", map[string]any{"category_id": comida["id"], "month": time.Now().In(laPazTZ()).Format("2006-01"), "amount": 2100}, nil, &out)
 	c.json("POST", "/v1/drafts/"+itoa(int64(note["id"].(float64)))+"/confirm", map[string]any{"account_id": acct["id"], "category_id": comida["id"], "amount": 100}, nil, &res)
 	if res["overspent"] != false || res["ready_to_assign"] != float64(45600) {
 		t.Fatalf("funded confirm %+v", res)
 	}
 
-	// Comida now holds exactly 10.00; a 10.00 note uses the last of it.
 	c.json("POST", "/v1/notes", map[string]string{"text": "pan 10 bs"}, bearer, &note)
 	cat = note["category"].(map[string]any)
 	if cat["available_after"] != float64(0) || cat["empty"] != true || !strings.Contains(cat["notice"].(string), "uses the last of it") {
@@ -1091,8 +1064,6 @@ func TestNoteSuggestsFromHistoryAndReportsEmptyCategory(t *testing.T) {
 	}
 }
 
-// A note that names its currency keeps it even when the amount is unusable,
-// so a category in another currency can never be inferred for it.
 func TestNoteKeepsExplicitCurrencyWithBadAmount(t *testing.T) {
 	var offered []string
 	ts := setupClassifier(t, recorder{choice: "Groceries (BOB)", offered: &offered})
@@ -1112,7 +1083,7 @@ func TestNoteKeepsExplicitCurrencyWithBadAmount(t *testing.T) {
 }
 
 func TestMCP(t *testing.T) {
-	ts := setup(t) // Jev Fake always answers "Groceries (BOB)"
+	ts := setup(t)
 	c := loginAdmin(t, ts)
 	var acct, g, groc, fun, old, snacks, tok, out map[string]any
 	c.json("POST", "/v1/accounts", map[string]any{"name": "Banco", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-01-01"}, nil, &acct)
@@ -1144,7 +1115,6 @@ func TestMCP(t *testing.T) {
 		return text, res["structuredContent"].(map[string]any)
 	}
 
-	// Only an agent token opens /mcp: the session cookie alone is refused.
 	if st := c.json("POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}, nil, nil); st != 401 {
 		t.Fatalf("cookie on /mcp: %d", st)
 	}
@@ -1176,7 +1146,6 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("tools %v", names)
 	}
 
-	// add_note saves a draft like /v1/notes and says the category is empty.
 	text, note := tool(c, bearer, "add_note", map[string]any{"text": "mercado 25 bs"})
 	if note["suggested_category_id"] != groc["id"] || note["amount"] != float64(2500) || note["status"] != "pending" {
 		t.Fatalf("add_note %+v", note)
@@ -1196,7 +1165,6 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("unknown argument accepted %+v", data)
 	}
 
-	// Empty, visible categories only: not the funded Fun, not the hidden Old.
 	catNames := func(data map[string]any) string {
 		var ns []string
 		for _, raw := range data["categories"].([]any) {
@@ -1212,7 +1180,6 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("BOB categories %+v", data)
 	}
 
-	// Ready to Assign = 100.00 inflow - 20.00 assigned, the same as the plan.
 	text, _ = tool(c, bearer, "ready_to_assign", nil)
 	var plan map[string]any
 	c.json("GET", "/v1/plan?month="+time.Now().In(laPazTZ()).Format("2006-01"), nil, nil, &plan)
@@ -1220,7 +1187,6 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("ready_to_assign %q, plan %d", text, rtaOf(plan, "BOB"))
 	}
 
-	// Another user's token sees none of this.
 	other := newClient(t, ts.URL)
 	var u, otok map[string]any
 	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)

@@ -119,9 +119,7 @@ type ConfirmResult struct {
 	Overspent       bool         `json:"overspent"`
 	Available       int64        `json:"available"`
 	CoverCandidates []Category   `json:"cover_candidates"`
-	// ReadyToAssign is the category currency's unassigned money: covering from
-	// it is POST /v1/assign into the overspent category.
-	ReadyToAssign int64 `json:"ready_to_assign"`
+	ReadyToAssign   int64        `json:"ready_to_assign"`
 }
 
 func (s *Store) ConfirmDraft(userID, draftID, accountID, categoryID, amount int64, date, payee, memo string, coverFrom *int64) (*ConfirmResult, error) {
@@ -139,7 +137,7 @@ func (s *Store) ConfirmDraft(userID, draftID, accountID, categoryID, amount int6
 		date = time.Now().In(laPaz()).Format("2006-01-02")
 	}
 	if strings.TrimSpace(memo) == "" {
-		memo = d.RawText // keeps the note, and teaches Jev how this user files it
+		memo = d.RawText
 	}
 	t, err := s.AddTransaction(userID, Transaction{
 		AccountID:  accountID,
@@ -201,7 +199,7 @@ func (s *Store) confirmView(userID int64, t *Transaction, categoryID int64, mont
 				return nil, err
 			}
 			if c.Hidden && c.Available == 0 {
-				continue // the plan does not show it, so neither does cover
+				continue
 			}
 			res.CoverCandidates = append(res.CoverCandidates, c)
 		}

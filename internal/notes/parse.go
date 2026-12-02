@@ -30,7 +30,6 @@ func Parse(text string, hintCurrency *string) (amount *int64, currency *string, 
 		}
 		return nil, cptr, &msg
 	}
-	// A bad amount keeps the currency the note named: the user fixes only the amount.
 	var cptr *string
 	if cur != "" {
 		cptr = &cur

@@ -9,7 +9,6 @@
 	import { session } from '#lib/state/session.svelte.js';
 	import { cn } from '#lib/utils.js';
 
-	// Sidebar contents; rendered in the desktop aside and in the phone menu sheet.
 	let { onnavigate }: { onnavigate?: () => void } = $props();
 
 	const links = $derived([

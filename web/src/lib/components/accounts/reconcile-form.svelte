@@ -7,8 +7,6 @@
 	import { formatMoney, today } from '#lib/money.js';
 	import { attempt } from '#lib/notify.js';
 
-	// "This account is actually X": the difference posts as an adjustment to
-	// Ready to Assign, never to a category.
 	let { account, onsaved }: { account: Account; onsaved: () => void } = $props();
 	let balance = $state<number | null>(null);
 

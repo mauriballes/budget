@@ -12,7 +12,6 @@
 	import { session } from '#lib/state/session.svelte.js';
 	import type { LayoutProps } from './$types';
 
-	// Signed-in shell. Anyone without a session goes to /login.
 	let { children }: LayoutProps = $props();
 	let menuOpen = $state(false);
 
@@ -46,7 +45,6 @@
 					</Sheet.Root>
 				{/snippet}
 			</MonthHeader>
-			<!-- pb-20 keeps content clear of the phone tab bar. -->
 			<main class="mx-auto w-full max-w-5xl flex-1 p-4 pb-20 md:pb-4">
 				{@render children()}
 			</main>

@@ -9,8 +9,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// Existing groups and categories, with one inline editor open at a time.
-	// A category can be renamed or moved; its currency is fixed for good.
 	const groups = $derived(budget.plan?.groups ?? []);
 	let editing = $state<{ kind: 'group' | 'category'; id: number } | null>(null);
 	let name = $state('');

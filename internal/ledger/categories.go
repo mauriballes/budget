@@ -111,8 +111,6 @@ func insertAssignment(db querier, userID, categoryID int64, month string, amount
 	return err
 }
 
-// Cover moves amount of this month's assignment from one category to another
-// of the same currency. Both rows land in one database transaction.
 func (s *Store) Cover(userID, fromID, toID int64, month string, amount int64) error {
 	if amount <= 0 {
 		return fmt.Errorf("cover amount must be positive")
@@ -142,7 +140,6 @@ func (s *Store) Cover(userID, fromID, toID int64, month string, amount int64) er
 	})
 }
 
-// RenameGroup changes a group's name.
 func (s *Store) RenameGroup(userID, groupID int64, name string) (*Group, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -158,8 +155,6 @@ func (s *Store) RenameGroup(userID, groupID int64, name string) (*Group, error) 
 	return &Group{ID: groupID, Name: name, Categories: []Category{}}, nil
 }
 
-// UpdateCategory renames a category and moves it to another of the user's groups.
-// Its currency never changes: its money and transactions stay in that currency.
 func (s *Store) UpdateCategory(userID, categoryID, groupID int64, name string) (*Category, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -185,8 +180,6 @@ func (s *Store) UpdateCategory(userID, categoryID, groupID int64, name string) (
 	return c, nil
 }
 
-// SetCategoryHidden hides or unhides a category. Hiding only changes what is
-// shown and offered; the category's money and history stay.
 func (s *Store) SetCategoryHidden(userID, categoryID int64, hidden bool) error {
 	res, err := s.db().Exec(`UPDATE categories SET hidden = ? WHERE id = ? AND user_id = ?`, hidden, categoryID, userID)
 	if err != nil {

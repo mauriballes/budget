@@ -1,7 +1,5 @@
 package ynab
 
-// Plan holds the parts of GET /plans/{id} the import reads. Amounts are
-// milliunits: 1000 is one unit of the plan's currency.
 type Plan struct {
 	ID             string `json:"id"`
 	Name           string `json:"name"`
@@ -66,7 +64,7 @@ type Subtransaction struct {
 }
 
 type Month struct {
-	Month        string          `json:"month"` // YYYY-MM-01
+	Month        string          `json:"month"`
 	ToBeBudgeted int64           `json:"to_be_budgeted"`
 	Categories   []MonthCategory `json:"categories"`
 }

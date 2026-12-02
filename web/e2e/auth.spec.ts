@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ADMIN, signInNewUser, uniqueEmail } from './helpers';
 
-// Journey 1: register → pending → admin approves → sign in; rejected users stay out.
-
 async function register(page: import('@playwright/test').Page, email: string) {
 	await page.goto('/login');
 	await page.getByRole('tab', { name: 'Register' }).click();

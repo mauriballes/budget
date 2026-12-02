@@ -31,8 +31,6 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 	writeJSON(w, http.StatusCreated, res)
 }
 
-// addNote is the notes door, shared by POST /v1/notes and the MCP add_note
-// tool: parse, ask Jev, save a draft. Nothing posts to the ledger.
 func (s *Server) addNote(userID int64, text string, accountID *int64, currency *string) (*noteResponse, error) {
 	amount, cur, perr := notes.Parse(text, currency)
 	if cur == nil && accountID != nil {
@@ -44,15 +42,11 @@ func (s *Server) addNote(userID int64, text string, accountID *int64, currency *
 			}
 		}
 	}
-	// Jev runs even without an amount ("desayuno con queso y una coca"): the
-	// user types the amount on confirm, but the category is already picked.
 	var suggested *int64
 	if strings.TrimSpace(text) != "" {
 		suggested = s.suggest(userID, text, cur)
 	}
 	if cur == nil && suggested != nil {
-		// No currency in the note: the suggested category's currency is the
-		// best guess, and the user still confirms it.
 		if c, err := s.Ledger.GetCategory(userID, *suggested); err == nil {
 			cc := c.Currency
 			cur = &cc
@@ -68,27 +62,21 @@ func (s *Server) addNote(userID int64, text string, accountID *int64, currency *
 	return &noteResponse{Draft: d, Category: s.noteCategory(userID, d)}, nil
 }
 
-// noteResponse is the draft plus, when Jev suggested a category, how that
-// category stands this month, so the agent can tell the user right away.
 type noteResponse struct {
 	*ledger.Draft
 	Category *noteCategory `json:"category"`
 }
 
 type noteCategory struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	Currency  string `json:"currency"`
-	Month     string `json:"month"`
-	Available int64  `json:"available"`
-	// AvailableAfter is Available minus this note's amount; null without an amount.
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	Currency       string `json:"currency"`
+	Month          string `json:"month"`
+	Available      int64  `json:"available"`
 	AvailableAfter *int64 `json:"available_after"`
-	// Empty is true when nothing is left: available (after this spend, when
-	// the amount is known) is zero or less.
-	Empty         bool  `json:"empty"`
-	ReadyToAssign int64 `json:"ready_to_assign"`
-	// Notice is one sentence an agent can say back to the user as is.
-	Notice string `json:"notice"`
+	Empty          bool   `json:"empty"`
+	ReadyToAssign  int64  `json:"ready_to_assign"`
+	Notice         string `json:"notice"`
 }
 
 func (s *Server) noteCategory(userID int64, d *ledger.Draft) *noteCategory {
@@ -171,9 +159,6 @@ func (s *Server) deleteDraft(w http.ResponseWriter, r *http.Request, u *auth.Use
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// suggest asks Jev which of the user's categories fits text. Only that user's
-// visible categories are offered, and only in currency when it is known.
-// Jev being down or unsure yields nil; it never writes anything.
 func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
 	if s.Classifier == nil {
 		return nil
@@ -188,8 +173,6 @@ func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
 	}
 	criteria := map[string]string{}
 	byName := map[string]int64{}
-	// Two categories can share a name (and currency); an answer naming either
-	// is ambiguous, so it suggests nothing rather than guessing.
 	ambiguous := map[string]bool{}
 	add := func(key string, id int64) {
 		if old, ok := byName[key]; ok && old != id {

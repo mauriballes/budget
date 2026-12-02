@@ -8,7 +8,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// Same-currency only: the "To" list holds accounts in the "From" account's currency.
 	let fromId = $state('');
 	let toId = $state('');
 	let amount = $state<number | null>(null);

@@ -16,12 +16,6 @@ import (
 
 const importUsage = "usage: YNAB_PAT=... app import-ynab <email> [--plan <id>]... [--dry-run]"
 
-// importYNAB is the "import-ynab" subcommand. With no --plan it lists the
-// token's plans; otherwise it imports them into the user's empty ledger.
-// The token comes only from YNAB_PAT so it stays out of shell history and ps.
-// On Danma, inside the container:
-//
-//	podman exec -e YNAB_PAT budget /app import-ynab you@example.com --plan <id> --dry-run
 func importYNAB(conn *sql.DB, client *ynab.Client, args []string, now time.Time, out io.Writer) error {
 	if len(args) == 0 {
 		return fmt.Errorf(importUsage)

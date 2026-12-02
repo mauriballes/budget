@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { available, choose, signInNewUser } from './helpers';
 
-// Journey 2: set up BOB and USD from the UI, assign each Ready to Assign,
-// and see the two currencies stay separate.
-
 test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }) => {
 	await signInNewUser(page, 'plan');
 
@@ -19,7 +16,6 @@ test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }
 		await expect(page.getByRole('cell', { name, exact: true })).toBeVisible();
 	}
 
-	// One BOB and one USD account: nothing to transfer between yet.
 	await expect(page.getByText('Transfers appear once you have two accounts in the same currency.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Transfer', exact: true })).toHaveCount(0);
 
@@ -55,12 +51,10 @@ test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }
 	await expect(rtaUsd).toContainText('184.01 USD');
 	await expect(rtaBob).toContainText('600.00 BOB');
 
-	// Next month: the balance carries over and says where it came from.
 	await page.getByRole('button', { name: 'Next month' }).click();
 	await expect(available(page, 'Groceries')).toHaveText('400.00');
 	await expect(page.getByRole('row', { name: 'Groceries' })).toContainText(/Carried from \w+ and earlier: 400.00/);
 
-	// Settings lists categories; renaming keeps the money and the currency.
 	await page.goto('/settings');
 	const list = page.getByRole('list', { name: 'Categories by group' });
 	await expect(list.getByRole('listitem', { name: 'Monthly' })).toContainText(/Groceries\s*BOB/);
@@ -72,8 +66,6 @@ test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }
 	await page.goto('/');
 	await expect(available(page, 'Video')).toHaveText('15.99');
 
-	// Hiding: an empty hidden category leaves the plan until Show hidden is on;
-	// a hidden category that still holds money stays in sight.
 	await page.goto('/settings');
 	await choose(page, 'Group', 'Monthly');
 	await page.getByLabel('Category name').fill('Old');
@@ -91,7 +83,6 @@ test('BOB and USD accounts fund separate Ready to Assign piles', async ({ page }
 	await page.getByRole('switch', { name: 'Show hidden' }).click();
 	await expect(page.getByRole('row', { name: 'Old' })).toHaveCount(0);
 
-	// Collapsing a group folds its rows away, shows its totals, and survives a reload.
 	const monthly = page.getByRole('button', { name: /^Monthly/ });
 	await expect(monthly).toHaveAttribute('aria-expanded', 'true');
 	await monthly.click();

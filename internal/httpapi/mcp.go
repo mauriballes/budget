@@ -13,11 +13,6 @@ import (
 	"github.com/mauriballes/budget/internal/money"
 )
 
-// /mcp is the agent door for MCP clients such as Puck: stateless Streamable
-// HTTP, one JSON-RPC message per POST, tools only. It runs behind
-// requireAgent, so every call is the token's user, and its tools only read
-// balances or save drafts; nothing posts without a user confirm.
-
 var mcpVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
 
 type rpcRequest struct {
@@ -38,7 +33,6 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": rpcError{-32700, "parse error: one JSON-RPC message per request"}})
 		return
 	}
-	// Notifications and client responses carry no reply.
 	if len(req.ID) == 0 || req.Method == "" {
 		w.WriteHeader(http.StatusAccepted)
 		return
@@ -99,7 +93,6 @@ func (s *Server) mcpDispatch(userID int64, req rpcRequest) (any, *rpcError) {
 			return nil, &rpcError{-32602, "unknown tool: " + p.Name}
 		}
 		if err != nil {
-			// Input problems go back to the agent so it can correct itself.
 			return map[string]any{"isError": true, "content": []map[string]string{{"type": "text", "text": err.Error()}}}, nil
 		}
 		return map[string]any{

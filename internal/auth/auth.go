@@ -15,12 +15,12 @@ import (
 
 var (
 	ErrNotFound       = errors.New("not found")
-	ErrUnauthorized   = errors.New("unauthorized")
-	ErrForbidden      = errors.New("forbidden")
-	ErrPending        = errors.New("pending approval")
-	ErrRejected       = errors.New("rejected")
-	ErrEmailTaken     = errors.New("email taken")
-	ErrInvalidLogin   = errors.New("invalid email or password")
+	ErrUnauthorized = errors.New("unauthorized")
+	ErrForbidden    = errors.New("forbidden")
+	ErrPending      = errors.New("pending approval")
+	ErrRejected     = errors.New("rejected")
+	ErrEmailTaken   = errors.New("email taken")
+	ErrInvalidLogin = errors.New("invalid email or password")
 )
 
 type User struct {
@@ -146,8 +146,6 @@ func (s *Store) SetStatus(id int64, status string) error {
 	return nil
 }
 
-// SetPassword replaces a user's password and signs out every session except
-// keepSession (pass "" to sign out all of them). Agent tokens keep working.
 func (s *Store) SetPassword(userID int64, password, keepSession string) error {
 	if len(password) < 8 {
 		return fmt.Errorf("password must be at least 8 characters")

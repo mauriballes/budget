@@ -12,7 +12,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// One account's register: its transactions, plus add-transaction and reconcile.
 	const id = $derived(Number(page.params.id));
 	const account = $derived(budget.accounts.find((a) => a.id === id));
 	let transactions = $state<Transaction[]>([]);
@@ -31,7 +30,6 @@
 		await Promise.all([load(), attempt(() => budget.refresh())]);
 	}
 
-	// Closing only hides the account from pickers; the API refuses a non-zero balance.
 	async function toggleClosed() {
 		if (!account) return;
 		const closed = !account.closed;

@@ -10,7 +10,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// Confirm one draft, then cover any overspend it caused.
 	const id = $derived(Number(page.params.id));
 	const draft = $derived(budget.drafts.find((d) => d.id === id));
 	let result = $state<{ res: ConfirmResult; month: string } | null>(null);

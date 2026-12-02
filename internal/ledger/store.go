@@ -12,7 +12,7 @@ var ErrConflict = errors.New("conflict")
 
 type Store struct {
 	DB *sql.DB
-	tx *sql.Tx // set inside InTx; every query then runs on it
+	tx *sql.Tx
 }
 
 type querier interface {
@@ -21,8 +21,6 @@ type querier interface {
 	QueryRow(query string, args ...any) *sql.Row
 }
 
-// db is where queries run: the open transaction inside InTx, else the pool.
-// The pool has one connection, so code inside InTx must never use s.DB.
 func (s *Store) db() querier {
 	if s.tx != nil {
 		return s.tx
@@ -30,8 +28,6 @@ func (s *Store) db() querier {
 	return s.DB
 }
 
-// InTx runs fn on a Store bound to one database transaction and commits only
-// if fn returns nil. Called inside another InTx, it joins that transaction.
 func (s *Store) InTx(fn func(*Store) error) error {
 	if s.tx != nil {
 		return fn(s)

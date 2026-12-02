@@ -4,8 +4,6 @@
 	import { budget } from '#lib/state/budget.svelte.js';
 	import { cn } from '#lib/utils.js';
 
-	// Sidebar balances, one section per currency with the total of its open
-	// accounts. Closed accounts sit greyed at the bottom, outside the total.
 	let { onnavigate }: { onnavigate?: () => void } = $props();
 
 	const sections = $derived(

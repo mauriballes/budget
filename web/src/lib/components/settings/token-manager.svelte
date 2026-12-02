@@ -8,7 +8,6 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { attempt } from '#lib/notify.js';
 
-	// Agent tokens for POST /v1/notes. The plain token is shown once, right after creation.
 	let tokens = $state<Token[]>([]);
 	let name = $state('agent');
 	let created = $state('');

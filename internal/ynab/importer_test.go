@@ -14,12 +14,6 @@ import (
 	"github.com/mauriballes/budget/internal/ledger"
 )
 
-// testdata/plan.json: Jan-Mar 2026, imported on 2026-03-15 (March is current).
-// Expected values below are worked out by hand from the fixture:
-//   - Bank: +1000.00 -300.00 +20.00 -50.00 -100.00(coop) -50.00(RTA) -4000.00 -300.00 = 2250.00
-//   - Food overspends February by 2800.00, so March gets a 2800.00 catch-up.
-//   - Rent overspends March (current) by 300.00: stays red, no catch-up.
-//   - Ready to Assign = 1000.00 - 50.00 - assigned 4600.00 - catch-up 2800.00 = 2550.00.
 var march = time.Date(2026, 3, 15, 12, 0, 0, 0, time.UTC)
 
 func setup(t *testing.T) (*ledger.Store, *auth.Store) {
@@ -41,7 +35,6 @@ func user(t *testing.T, as *auth.Store, email string) int64 {
 	return u.ID
 }
 
-// fetch serves the fixture (optionally changed) through a fake YNAB API.
 func fetch(t *testing.T, change func(*Plan)) *Plan {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/plan.json")
@@ -106,7 +99,6 @@ func TestImportMatchesYNAB(t *testing.T) {
 	if plan.ReadyToAssign[0].Currency != "BOB" || plan.ReadyToAssign[0].Amount != 25500 {
 		t.Fatalf("Ready to Assign: %+v", plan.ReadyToAssign)
 	}
-	// One transfer pair, not two; the coop transfer is a plain Old outflow.
 	txns, _ := st.ListTransactions(uid, accts[0].ID)
 	var transfers, coop int
 	for _, x := range txns {
@@ -121,7 +113,6 @@ func TestImportMatchesYNAB(t *testing.T) {
 		t.Fatalf("bank register: %d transfers, %d coop rows: %+v", transfers, coop, txns)
 	}
 
-	// Running it again is refused and changes nothing.
 	if _, err := Import(st, uid, []*Plan{fetch(t, nil)}, march, false); err == nil {
 		t.Fatal("second import into a non-empty user succeeded")
 	}
@@ -180,14 +171,13 @@ func TestClientReportsYNABErrors(t *testing.T) {
 	}
 }
 
-// Each side of a transfer keeps its own YNAB memo, whichever row comes first.
 func TestTransferKeepsEachSidesMemo(t *testing.T) {
 	for _, reversed := range []bool{false, true} {
 		st, as := setup(t)
 		uid := user(t, as, "me@example.com")
 		p := fetch(t, func(p *Plan) {
 			out, in := "sent to wallet", "cash from bank"
-			p.Transactions[3].Memo, p.Transactions[4].Memo = &out, &in // t4 bank side, t5 wallet side
+			p.Transactions[3].Memo, p.Transactions[4].Memo = &out, &in
 			if reversed {
 				p.Transactions[3], p.Transactions[4] = p.Transactions[4], p.Transactions[3]
 			}

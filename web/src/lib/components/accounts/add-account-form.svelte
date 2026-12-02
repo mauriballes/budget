@@ -10,7 +10,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// The starting balance lands in that currency's Ready to Assign.
 	let name = $state('');
 	let type = $state('checking');
 	let currency = $state('BOB');

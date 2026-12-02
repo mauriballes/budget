@@ -1,0 +1,25 @@
+# 7. Web UI and e2e choices
+
+Status: accepted, 2026-12-02 (recorded from code comments)
+
+`web/AGENTS.md` holds the UI rules. These are the product and layout decisions behind specific screens.
+
+## Phone first for the daily loop
+
+- The daily loop (inbox, confirm, cover) happens on a phone. A bottom tab bar on phones holds the daily pages; the menu sheet keeps the rest.
+- Phones hide the plan's Assigned and Activity columns and show them under the category name instead.
+- On short phones the date picker's calendar scrolls inside the space left on screen.
+
+## Screens
+
+- **Plan view state is per browser**, in `localStorage` (`budget.planView`), not per user on the server: which groups are folded, and whether hidden categories show. A folded group still shows its totals, one per currency.
+- **Cover panel**: Ready to Assign first, then categories with the most available. No source is preselected; the user picks one.
+- **Account register**: newest first; within a day, the latest entered on top. The starting balance is last.
+- **Accounts page**: adding an account is rare, so the form starts open only when there are no accounts yet.
+- **Dates** are calendar dates kept as `YYYY-MM-DD` strings with no time of day, so nothing shifts across time zones.
+
+## e2e
+
+- Setup goes through `/v1` (fast, exact) on the page's own cookies, so API setup and the UI share one session; the step under test goes through the UI.
+- Every test makes its own users, so tests never share ledger state.
+- The `phone` project (Pixel 7) runs only tests tagged `@phone`: the daily loop.

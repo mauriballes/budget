@@ -51,3 +51,11 @@ podman exec -e YNAB_PAT budget /app import-ynab you@example.com --plan <bob-id> 
 ```
 
 Tracking (off-budget) accounts are skipped. Credit cards and split transactions abort the import.
+
+## Reset a password
+
+On Danma, inside the container. The new password is the first line of stdin; every session of that user is signed out, agent tokens keep working.
+
+```bash
+podman exec -i budget /app reset-password you@example.com
+```

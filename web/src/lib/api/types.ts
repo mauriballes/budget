@@ -1,5 +1,3 @@
-// JSON shapes returned by the Go API. Money is always integer minor units.
-
 export type Currency = 'BOB' | 'USD';
 export const CURRENCIES: Currency[] = ['BOB', 'USD'];
 
@@ -69,7 +67,6 @@ export type ConfirmResult = {
 	overspent: boolean;
 	available: number;
 	cover_candidates: Category[];
-	/** The category currency's unassigned money; covering from it is assign(). */
 	ready_to_assign: number;
 };
 
