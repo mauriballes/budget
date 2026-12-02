@@ -30,7 +30,7 @@ export default defineConfig({
 			reuseExistingServer: false
 		},
 		{
-			command: `rm -rf ${dataDir} && ${app}`,
+			command: `rm -rf ${dataDir} && ${app} migrate --force && ${app}`,
 			cwd: '..',
 			url: `http://127.0.0.1:${APP_PORT}/healthz`,
 			reuseExistingServer: false,

@@ -1,6 +1,6 @@
 services:
   api:
-    command: go run .
+    command: go run . migrate --force && go run .
     port: 8080
     health: /healthz
     env:

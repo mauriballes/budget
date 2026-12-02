@@ -1,10 +1,14 @@
 package bootstrap
 
 import (
+	"path/filepath"
+
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
 
+	"app/database/migrations"
 	"app/routes"
 	"app/services"
 )
@@ -15,7 +19,17 @@ func Options() laravel.Options {
 			Bare:   routes.Legacy,
 			Health: "/healthz",
 		},
-		Drivers:  []db.Driver{sqlite.Driver},
-		Services: laravel.BuildServices(services.New),
+		Configure:  configure,
+		Drivers:    []db.Driver{sqlite.Driver},
+		Migrations: migrations.All,
+		Services:   laravel.BuildServices(services.New),
 	}
+}
+
+func configure(cfg *config.Config, env *config.Env) {
+	if cfg.Database.URL == "" {
+		dir, _ := filepath.Abs(env.String("DATA_DIR", "./data"))
+		cfg.Database.URL = "sqlite://" + filepath.Join(dir, "budget.db")
+	}
+	cfg.Database.MaxConnections = 1
 }
