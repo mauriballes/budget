@@ -11,13 +11,11 @@ export const createAccount = (a: {
 	date: string;
 }) => post<Account>('/v1/accounts', a);
 
-/** Only a zero-balance account can close; reopening always works. */
 export const setAccountClosed = (id: number, closed: boolean) => patch<Account>(`/v1/accounts/${id}`, { closed });
 
 export const listTransactions = (accountId: number) =>
 	get<Transaction[]>(`/v1/accounts/${accountId}/transactions`);
 
-/** amount is signed: positive inflow, negative outflow. category_id null = Ready to Assign. */
 export const createTransaction = (t: {
 	account_id: number;
 	category_id: number | null;

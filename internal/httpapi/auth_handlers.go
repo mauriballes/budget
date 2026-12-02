@@ -68,8 +68,6 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
 }
 
-// changePassword needs the session cookie and the current password; an agent
-// token alone cannot change it.
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	c, err := r.Cookie("session")
 	if err != nil || strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {

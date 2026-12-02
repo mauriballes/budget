@@ -1,5 +1,3 @@
-// How the plan is shown, remembered per browser (not per user on the server):
-// which category groups are folded away, and whether hidden categories show.
 const KEY = 'budget.planView';
 
 type Saved = { collapsed: number[]; showHidden: boolean };

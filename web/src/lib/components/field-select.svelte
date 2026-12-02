@@ -1,7 +1,6 @@
 <script lang="ts">
 	import * as Select from '#lib/components/ui/select/index.js';
 
-	// Single-choice select with a visible label for the trigger (so getByLabel works).
 	type Item = { value: string; label: string };
 	let {
 		value = $bindable(''),

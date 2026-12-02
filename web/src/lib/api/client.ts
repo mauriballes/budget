@@ -1,5 +1,3 @@
-// Thin fetch wrapper for the Go /v1 API. Session auth rides on the cookie.
-
 export class ApiError extends Error {
 	constructor(
 		message: string,

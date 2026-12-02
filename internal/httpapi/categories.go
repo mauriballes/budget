@@ -113,7 +113,6 @@ func (s *Server) updateCategory(w http.ResponseWriter, r *http.Request, u *auth.
 		writeErr(w, err)
 		return
 	}
-	// A body with only "hidden" hides or unhides; anything else renames/moves as before.
 	if body.Hidden == nil || body.Name != "" || body.GroupID != 0 {
 		if _, err := s.Ledger.UpdateCategory(u.ID, id, body.GroupID, body.Name); err != nil {
 			writeErr(w, err)

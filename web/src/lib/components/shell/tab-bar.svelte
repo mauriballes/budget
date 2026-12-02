@@ -7,7 +7,6 @@
 	import { budget } from '#lib/state/budget.svelte.js';
 	import { cn } from '#lib/utils.js';
 
-	// Phone-only bottom navigation for the daily pages; the menu sheet keeps the rest.
 	const tabs = $derived([
 		{ href: '/', label: 'Plan', icon: PiggyBank },
 		{ href: '/inbox', label: 'Inbox', icon: InboxIcon, count: budget.drafts.length },

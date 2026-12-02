@@ -8,7 +8,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// Groups organise the plan; each category holds one currency for good.
 	let groupName = $state('');
 	let groupId = $state('');
 	let categoryName = $state('');

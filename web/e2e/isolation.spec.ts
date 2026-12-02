@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { api, seed, signInNewUser } from './helpers';
 
-// Journey 6: one user's accounts, drafts, and tokens are invisible to another.
-
 test("user B sees none of user A's data", async ({ browser }) => {
 	const ctxA = await browser.newContext();
 	const a = await ctxA.newPage();
@@ -32,7 +30,6 @@ test("user B sees none of user A's data", async ({ browser }) => {
 	await b.goto('/settings');
 	await expect(b.getByRole('list', { name: 'Agent tokens' })).toHaveText('No tokens yet.');
 
-	// Alice's token writes only as Alice.
 	await b.request.post('/v1/notes', { data: { text: 'via alice token 10 bs' }, headers: { Authorization: `Bearer ${token}` } });
 	expect(await api(b).get('/v1/drafts')).toEqual([]);
 

@@ -10,7 +10,6 @@
 
 	let { groups }: { groups: Group[] } = $props();
 
-	// Available = carried over from earlier months + this month's Assigned + Activity.
 	const previous = $derived(monthLabel(shiftMonth(budget.month, -1)).split(' ')[0]);
 	const anyHidden = $derived(groups.some((g) => g.categories.some((c) => c.hidden)));
 </script>

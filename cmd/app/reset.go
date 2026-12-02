@@ -10,11 +10,6 @@ import (
 	"github.com/mauriballes/budget/internal/auth"
 )
 
-// resetPassword is the "reset-password <email>" subcommand: it reads the new
-// password from the first line of in, sets it, and signs out all of the
-// user's sessions. Run it on the host, inside the container:
-//
-//	podman exec -i budget /app reset-password you@example.com
 func resetPassword(conn *sql.DB, email string, in io.Reader) error {
 	u, err := (&auth.Store{DB: conn}).ByEmail(email)
 	if err != nil {

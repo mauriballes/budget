@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { choose, seed, signInNewUser } from './helpers';
 
-// Typing a transaction by hand: Jev suggests a category from the payee, only
-// fills the field, and nothing is saved until the user presses Save.
-
 test('Suggest fills the category from the payee', async ({ page }) => {
 	await signInNewUser(page, 'suggest');
 	const { accounts } = await seed(page, {
@@ -27,7 +24,6 @@ test('Suggest fills the category from the payee', async ({ page }) => {
 	await expect(page.getByText('No suggestion for this payee')).toBeVisible();
 	await expect(page.getByRole('combobox', { name: 'Category' })).toHaveText('Dining');
 
-	// A slow answer must not overwrite a category the user picked meanwhile.
 	await page.getByLabel('Payee').fill('Dining at Gustu');
 	let release!: () => void;
 	const held = new Promise<void>((r) => (release = r));

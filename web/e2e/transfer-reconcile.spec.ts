@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { choose, MONTH, seed, signInNewUser } from './helpers';
 
-// Journey 5: same-currency transfer, then reconcile an account to its real balance.
-
 test('transfer between BOB accounts and reconcile the wallet', async ({ page }) => {
 	await signInNewUser(page, 'xfer');
 	const { accounts } = await seed(page, {
@@ -19,7 +17,6 @@ test('transfer between BOB accounts and reconcile the wallet', async ({ page }) 
 	await expect(rtaBob).toContainText('2,100.00 BOB');
 
 	await choose(page, 'From', 'Checking (BOB)');
-	// BOB and USD never mix: only the other BOB account is a target.
 	await page.getByLabel('To', { exact: true }).click();
 	await expect(page.getByRole('option')).toHaveText(['Wallet']);
 	await page.getByRole('option', { name: 'Wallet' }).click();
@@ -37,10 +34,8 @@ test('transfer between BOB accounts and reconcile the wallet', async ({ page }) 
 	await expect(page.getByRole('cell', { name: 'Reconciliation' }).first()).toBeVisible();
 	await expect(page.getByRole('row').filter({ hasText: 'Reconciliation' })).toContainText('-30.00 BOB');
 	await expect(page.getByText('320.00 BOB').first()).toBeVisible();
-	// The 30.00 difference comes out of Ready to Assign, not a category.
 	await expect(rtaBob).toContainText('2,070.00 BOB');
 
-	// The date field is a calendar: picking the 1st saves that day, not today.
 	await choose(page, 'Type', 'Inflow (income)');
 	await choose(page, 'Category', 'Ready to Assign (BOB)');
 	await page.getByLabel('Amount (BOB)').fill('5');
@@ -52,7 +47,6 @@ test('transfer between BOB accounts and reconcile the wallet', async ({ page }) 
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page.getByRole('row').filter({ hasText: 'Tip jar' })).toContainText(`${MONTH}-01`);
 
-	// Newest first: same-day entries list the latest on top; the starting balance is last.
 	const texts = await page.getByRole('table').last().getByRole('row').allTextContents();
 	expect(texts.findIndex((t) => t.includes('Tip jar'))).toBeLessThan(texts.findIndex((t) => t.includes('Starting balance')));
 	expect(texts.at(-1)).toContain('Starting balance');

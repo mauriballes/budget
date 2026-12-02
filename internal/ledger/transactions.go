@@ -102,7 +102,6 @@ func (s *Store) Transfer(userID, fromID, toID int64, amount int64, date, memo st
 	return s.TransferMemos(userID, fromID, toID, amount, date, memo, memo)
 }
 
-// TransferMemos is Transfer with a separate memo on each side, as YNAB keeps them.
 func (s *Store) TransferMemos(userID, fromID, toID int64, amount int64, date, fromMemo, toMemo string) error {
 	if amount <= 0 {
 		return fmt.Errorf("transfer amount must be positive")

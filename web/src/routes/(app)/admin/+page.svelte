@@ -8,7 +8,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { session } from '#lib/state/session.svelte.js';
 
-	// Admin only: approve or reject registrations.
 	let users = $state<User[]>([]);
 
 	const load = async () => {

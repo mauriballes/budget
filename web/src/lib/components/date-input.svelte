@@ -6,9 +6,6 @@
 	import { today } from '#lib/money.js';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 
-	// A date field: a button showing the day that opens a calendar. The value
-	// stays a YYYY-MM-DD string. Dates are calendar dates (no time of day), so
-	// nothing shifts across time zones. `id` lets a <Label for> name the button.
 	let { id, value = $bindable(today()) }: { id: string; value?: string } = $props();
 
 	let open = $state(false);
@@ -24,7 +21,7 @@
 	);
 
 	function pick(d: DateValue | undefined) {
-		if (!d) return; // clicking the chosen day again keeps it
+		if (!d) return;
 		value = d.toString();
 		open = false;
 	}
@@ -33,14 +30,12 @@
 <Popover.Root bind:open>
 	<Popover.Trigger>
 		{#snippet child({ props })}
-			<!-- The <Label for> names the button; the chosen day is its description. -->
 			<Button {...props} {id} variant="outline" class="bg-background justify-start font-normal" aria-describedby="{id}-value">
 				<CalendarIcon class="size-4" aria-hidden="true" />
 				<span id="{id}-value">{label}</span>
 			</Button>
 		{/snippet}
 	</Popover.Trigger>
-	<!-- On short phones the calendar scrolls inside the space left on screen. -->
 	<Popover.Content
 		class="max-h-(--bits-popover-content-available-height) w-auto overflow-y-auto p-0"
 		align="start"

@@ -2,9 +2,6 @@ import { expect, request, type APIRequestContext, type Page } from '@playwright/
 
 export const BASE = 'http://127.0.0.1:8181';
 
-// Setup goes through /v1 (fast, exact); the step under test goes through the UI.
-// Every test makes its own users, so tests never share ledger state.
-
 export const ADMIN = { email: 'admin@e2e.test', password: 'admin-pass-1' };
 export const MONTH = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date()).slice(0, 7);
 export const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
@@ -19,7 +16,6 @@ async function call<T>(req: APIRequestContext, method: 'GET' | 'POST' | 'DELETE'
 	return (text ? JSON.parse(text) : null) as T;
 }
 
-/** A /v1 client riding on the page's cookies, so API setup and the UI share one session. */
 export function api(page: Page) {
 	const req = page.request;
 	return {
@@ -29,14 +25,12 @@ export function api(page: Page) {
 	};
 }
 
-/** Registers (ignoring "already registered") and signs in as the admin on this request context. */
 export async function signInAdmin(req: APIRequestContext) {
 	const res = await req.post('/v1/auth/register', { data: ADMIN });
 	if (!res.ok() && res.status() !== 409) throw new Error(`admin register ${res.status()}`);
 	await call(req, 'POST', '/v1/auth/login', ADMIN);
 }
 
-/** Approves a pending user from a separate admin session. */
 export async function approve(userId: number) {
 	const admin = await request.newContext({ baseURL: BASE });
 	await signInAdmin(admin);
@@ -44,7 +38,6 @@ export async function approve(userId: number) {
 	await admin.dispose();
 }
 
-/** An approved user, signed in on this page's cookies. */
 export async function signInNewUser(page: Page, tag: string) {
 	const user = { email: uniqueEmail(tag), password: 'password-123' };
 	const created = await api(page).post<{ id: number }>('/v1/auth/register', user);
@@ -53,7 +46,6 @@ export async function signInNewUser(page: Page, tag: string) {
 	return user;
 }
 
-/** Seeds a plan: accounts and categories by name, assignments for this month. */
 export async function seed(
 	page: Page,
 	opts: {
@@ -83,11 +75,9 @@ export async function seed(
 	return { accounts, categories };
 }
 
-/** The Available badge of one category row on the plan page. */
 export const available = (page: Page, category: string) =>
 	page.getByRole('row', { name: category, exact: true }).locator('[data-label=available]');
 
-/** Picks an option in a labelled shadcn Select. */
 export async function choose(page: Page, label: string, option: string) {
 	await page.getByLabel(label, { exact: true }).click();
 	await page.getByRole('option', { name: option, exact: true }).click();

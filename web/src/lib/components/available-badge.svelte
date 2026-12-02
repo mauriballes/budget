@@ -2,7 +2,6 @@
 	import { cn } from '#lib/utils.js';
 	import { formatMoney } from '#lib/money.js';
 
-	// Red when overspent, green when funded, grey at zero.
 	let { amount, currency }: { amount: number; currency?: string } = $props();
 </script>
 

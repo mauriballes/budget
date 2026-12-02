@@ -108,15 +108,11 @@ func (s *Store) GetAccount(userID, id int64) (*Account, error) {
 	return &a, err
 }
 
-// SetAccountClosed closes or reopens an account. Like YNAB, only an account
-// with a zero balance can close; closing never moves money.
 func (s *Store) SetAccountClosed(userID, accountID int64, closed bool) (*Account, error) {
 	a, err := s.GetAccount(userID, accountID)
 	if err != nil {
 		return nil, err
 	}
-	// The balance check is part of the UPDATE, so a transaction landing in
-	// between cannot leave a closed account holding money.
 	res, err := s.db().Exec(
 		`UPDATE accounts SET closed = ? WHERE id = ? AND user_id = ?
 		 AND (? = 0 OR (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND account_id = ?) = 0)`,
@@ -132,7 +128,6 @@ func (s *Store) SetAccountClosed(userID, accountID int64, closed bool) (*Account
 	return a, nil
 }
 
-// HasData reports whether the user has any account or category group.
 func (s *Store) HasData(userID int64) (bool, error) {
 	var n int
 	err := s.db().QueryRow(

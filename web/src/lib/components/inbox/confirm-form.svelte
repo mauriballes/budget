@@ -12,7 +12,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { budget } from '#lib/state/budget.svelte.js';
 
-	// Edit a draft and post it. Nothing reaches the ledger until Confirm.
 	let {
 		draft,
 		onconfirmed,
@@ -23,19 +22,16 @@
 		ondismissed: () => void;
 	} = $props();
 
-	// Initial values come from the draft once; the page re-creates this form per draft.
 	const initial = untrack(() => ({
 		accountId: String(
 			(budget.accounts.find((a) => a.id === draft.account_id && !a.closed) ??
 				budget.accounts.find((a) => !a.closed && (!draft.currency || a.currency === draft.currency)))?.id ?? ''
 		),
-		// Only Jev's suggestion preselects a category; otherwise the user must pick one.
 		categoryId: draft.suggested_category_id ? String(draft.suggested_category_id) : '',
 		amount: draft.amount
 	}));
 	let accountId = $state(initial.accountId);
 	const account = $derived(budget.accounts.find((a) => String(a.id) === accountId && !a.closed));
-	// A category only takes spending in its own currency.
 	const categories = $derived(budget.categories.filter((c) => !c.hidden && (!account || c.currency === account.currency)));
 	let categoryId = $state(initial.categoryId);
 	$effect(() => {
@@ -47,7 +43,6 @@
 
 	const category = $derived(categories.find((c) => String(c.id) === categoryId));
 	const suggested = $derived(!!category && category.id === draft.suggested_category_id);
-	// Preview only: the server recomputes on confirm.
 	const after = $derived(
 		category && amount != null && date.slice(0, 7) === budget.month ? category.available - amount : null
 	);

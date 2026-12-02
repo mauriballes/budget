@@ -18,7 +18,8 @@ internal/jev/       TypeSafe classifier client (+ Fake for tests)
 internal/httpapi/   /v1 routes, auth middleware, SPA fallback; integration tests
 internal/static/    embedded UI build (dist/ is generated, committed)
 web/                SvelteKit SPA (see web/AGENTS.md); e2e/ holds Playwright journeys
-.agents/skills/     repo skills: adding-an-endpoint, adding-a-page, running-e2e
+docs/adr/           decision records: why the code is the way it is
+.agents/skills/     repo skills: adding-an-endpoint, adding-a-page, running-e2e, delete-comment
 ```
 
 ## Commands
@@ -26,6 +27,7 @@ web/                SvelteKit SPA (see web/AGENTS.md); e2e/ holds Playwright jou
 ```bash
 go test ./...                        # unit + HTTP integration tests
 cd web && npm run check              # svelte-check
+cd web && npm run lint:comments      # no code comments (ratchet, docs/adr/0001)
 cd web && npm run build              # writes internal/static/dist
 cd web && npm run test:e2e           # build + Playwright journeys against the real binary
 go run ./cmd/app                     # serves API + embedded UI on $PORT
@@ -45,10 +47,11 @@ These come from the product spec. Breaking one is a bug even if tests pass.
 - **The notes door needs an agent token.** `POST /v1/notes` accepts only a bearer token, never the session cookie. Other user routes accept either, always as that token's user.
 - Months are `YYYY-MM` in `America/La_Paz`.
 - Migrations in `internal/db` are append-only. Never edit a shipped one.
+- **No code comments** (`docs/adr/0001-no-code-comments.md`). Say what code does with names and tests, record why in `docs/adr/`, and file an issue instead of explaining a shortcut. `npm run lint:comments` fails on new comments.
 
 ## Changing code
 
 - New endpoint (skill `adding-an-endpoint`): route in `httpapi`, method on `ledger.Store` (or `auth.Store`) taking `userID`, and an integration test in `internal/httpapi/server_test.go` that also checks another user can't reach it.
 - New page or UI change: follow `web/AGENTS.md` (skill `adding-a-page`), rebuild with `npm run build` in `web/`, and commit `internal/static/dist` with the source.
 - A change to a user journey (sign-in, plan, inbox → confirm → cover, transfer, reconcile, isolation) updates its spec in `web/e2e/` (skill `running-e2e`).
-- Every push to `main` deploys to Danma via `.github/workflows/deploy.yml`, after Go tests, `npm run check`, and e2e pass.
+- Every push to `main` deploys to Danma via `.github/workflows/deploy.yml`, after Go tests, `npm run check`, `npm run lint:comments`, and e2e pass.

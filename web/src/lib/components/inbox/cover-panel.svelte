@@ -13,9 +13,6 @@
 	import { attempt } from '#lib/notify.js';
 	import { cn } from '#lib/utils.js';
 
-	// Shown after a confirm overspends a category: move money in from Ready to
-	// Assign (POST /v1/assign) or another same-currency category (POST /v1/cover),
-	// or leave the category red.
 	let {
 		categoryId,
 		categoryName,
@@ -36,7 +33,6 @@
 		ondone: () => void;
 	} = $props();
 
-	// Ready to Assign first, then categories with the most available; the user picks one.
 	const RTA = 'rta';
 	type Source = { key: string; name: string; available: number };
 	const sorted: Source[] = $derived([

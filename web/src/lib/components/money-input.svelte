@@ -2,7 +2,6 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { parseMoney, toInput } from '#lib/money.js';
 
-	// Text in, integer minor units out. `value` is null while the text is empty or invalid.
 	let {
 		value = $bindable<number | null>(null),
 		id,
@@ -14,7 +13,6 @@
 	let text = $state(value == null ? '' : toInput(value));
 	const invalid = $derived(text.trim() !== '' && parseMoney(text) === null);
 
-	// Keep text in sync when the parent resets or prefills the value.
 	$effect(() => {
 		const v = value;
 		if (v == null ? parseMoney(text) !== null : parseMoney(text) !== v) text = v == null ? '' : toInput(v);

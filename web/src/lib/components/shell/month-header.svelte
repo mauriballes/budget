@@ -9,7 +9,6 @@
 	import { budget } from '#lib/state/budget.svelte.js';
 	import { cn } from '#lib/utils.js';
 
-	// Month switcher plus one Ready to Assign card per currency (they never mix).
 	let { menu }: { menu?: Snippet } = $props();
 
 	const currencies: Currency[] = ['BOB', 'USD'];
