@@ -1,9 +1,12 @@
 package ledger
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
+
+	"go.laravel.com/db"
 )
 
 type Transaction struct {
@@ -19,8 +22,8 @@ type Transaction struct {
 	TransferID *int64 `json:"transfer_id,omitempty"`
 }
 
-func (s *Store) AddTransaction(userID int64, t Transaction) (*Transaction, error) {
-	acct, err := s.GetAccount(userID, t.AccountID)
+func AddTransaction(ctx context.Context, userID int64, t Transaction) (*Transaction, error) {
+	acct, err := GetAccount(ctx, userID, t.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +47,7 @@ func (s *Store) AddTransaction(userID int64, t Transaction) (*Transaction, error
 		return nil, fmt.Errorf("outflow needs a category")
 	}
 	if t.CategoryID != nil {
-		cat, err := s.GetCategory(userID, *t.CategoryID)
+		cat, err := GetCategory(ctx, userID, *t.CategoryID)
 		if err != nil {
 			return nil, err
 		}
@@ -52,7 +55,7 @@ func (s *Store) AddTransaction(userID int64, t Transaction) (*Transaction, error
 			return nil, fmt.Errorf("category currency must match account")
 		}
 	}
-	res, err := s.db().Exec(
+	res, err := db.From(ctx).ExecContext(ctx,
 		`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		userID, t.AccountID, t.CategoryID, t.Amount, t.Currency, t.Date, t.Payee, t.Memo, t.Kind, now(),
@@ -64,11 +67,11 @@ func (s *Store) AddTransaction(userID int64, t Transaction) (*Transaction, error
 	return &t, nil
 }
 
-func (s *Store) ListTransactions(userID, accountID int64) ([]Transaction, error) {
-	if _, err := s.GetAccount(userID, accountID); err != nil {
+func ListTransactions(ctx context.Context, userID, accountID int64) ([]Transaction, error) {
+	if _, err := GetAccount(ctx, userID, accountID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db().Query(
+	rows, err := db.From(ctx).QueryContext(ctx,
 		`SELECT id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id
 		 FROM transactions WHERE user_id = ? AND account_id = ? ORDER BY date, id`,
 		userID, accountID,
@@ -98,19 +101,19 @@ func (s *Store) ListTransactions(userID, accountID int64) ([]Transaction, error)
 	return out, rows.Err()
 }
 
-func (s *Store) Transfer(userID, fromID, toID int64, amount int64, date, memo string) error {
-	return s.TransferMemos(userID, fromID, toID, amount, date, memo, memo)
+func Transfer(ctx context.Context, userID, fromID, toID int64, amount int64, date, memo string) error {
+	return TransferMemos(ctx, userID, fromID, toID, amount, date, memo, memo)
 }
 
-func (s *Store) TransferMemos(userID, fromID, toID int64, amount int64, date, fromMemo, toMemo string) error {
+func TransferMemos(ctx context.Context, userID, fromID, toID int64, amount int64, date, fromMemo, toMemo string) error {
 	if amount <= 0 {
 		return fmt.Errorf("transfer amount must be positive")
 	}
-	from, err := s.GetAccount(userID, fromID)
+	from, err := GetAccount(ctx, userID, fromID)
 	if err != nil {
 		return err
 	}
-	to, err := s.GetAccount(userID, toID)
+	to, err := GetAccount(ctx, userID, toID)
 	if err != nil {
 		return err
 	}
@@ -120,8 +123,8 @@ func (s *Store) TransferMemos(userID, fromID, toID int64, amount int64, date, fr
 	if date == "" {
 		date = time.Now().In(laPaz()).Format("2006-01-02")
 	}
-	return s.InTx(func(s *Store) error {
-		res, err := s.db().Exec(
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		res, err := db.From(ctx).ExecContext(ctx,
 			`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 			 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?)`,
 			userID, fromID, -amount, from.Currency, date, to.Name, fromMemo, now(),
@@ -130,7 +133,7 @@ func (s *Store) TransferMemos(userID, fromID, toID int64, amount int64, date, fr
 			return err
 		}
 		id1, _ := res.LastInsertId()
-		res, err = s.db().Exec(
+		res, err = db.From(ctx).ExecContext(ctx,
 			`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id, created_at)
 			 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?, ?)`,
 			userID, toID, amount, to.Currency, date, from.Name, toMemo, id1, now(),
@@ -139,13 +142,13 @@ func (s *Store) TransferMemos(userID, fromID, toID int64, amount int64, date, fr
 			return err
 		}
 		id2, _ := res.LastInsertId()
-		_, err = s.db().Exec(`UPDATE transactions SET transfer_id = ? WHERE id = ? AND user_id = ?`, id2, id1, userID)
+		_, err = db.From(ctx).ExecContext(ctx, `UPDATE transactions SET transfer_id = ? WHERE id = ? AND user_id = ?`, id2, id1, userID)
 		return err
 	})
 }
 
-func (s *Store) Reconcile(userID, accountID int64, target int64, date string) error {
-	acct, err := s.GetAccount(userID, accountID)
+func Reconcile(ctx context.Context, userID, accountID int64, target int64, date string) error {
+	acct, err := GetAccount(ctx, userID, accountID)
 	if err != nil {
 		return err
 	}
@@ -156,7 +159,7 @@ func (s *Store) Reconcile(userID, accountID int64, target int64, date string) er
 	if date == "" {
 		date = time.Now().In(laPaz()).Format("2006-01-02")
 	}
-	_, err = s.db().Exec(
+	_, err = db.From(ctx).ExecContext(ctx,
 		`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 		 VALUES (?, ?, NULL, ?, ?, ?, '', 'Reconciliation', 'adjustment', ?)`,
 		userID, accountID, diff, acct.Currency, date, now(),

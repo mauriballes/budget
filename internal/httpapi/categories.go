@@ -5,10 +5,12 @@ import (
 	"strconv"
 
 	"app/internal/auth"
+	"app/internal/ledger"
 )
 
 func (s *Server) listCategories(w http.ResponseWriter, r *http.Request, u *auth.User) {
-	cats, err := s.Ledger.ListCategories(u.ID)
+	ctx := r.Context()
+	cats, err := ledger.ListCategories(ctx, u.ID)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -17,6 +19,7 @@ func (s *Server) listCategories(w http.ResponseWriter, r *http.Request, u *auth.
 }
 
 func (s *Server) createGroup(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		Name string `json:"name"`
 	}
@@ -24,7 +27,7 @@ func (s *Server) createGroup(w http.ResponseWriter, r *http.Request, u *auth.Use
 		writeErr(w, err)
 		return
 	}
-	g, err := s.Ledger.CreateGroup(u.ID, body.Name)
+	g, err := ledger.CreateGroup(ctx, u.ID, body.Name)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -33,6 +36,7 @@ func (s *Server) createGroup(w http.ResponseWriter, r *http.Request, u *auth.Use
 }
 
 func (s *Server) createCategory(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		GroupID  int64  `json:"group_id"`
 		Name     string `json:"name"`
@@ -42,7 +46,7 @@ func (s *Server) createCategory(w http.ResponseWriter, r *http.Request, u *auth.
 		writeErr(w, err)
 		return
 	}
-	c, err := s.Ledger.CreateCategory(u.ID, body.GroupID, body.Name, body.Currency)
+	c, err := ledger.CreateCategory(ctx, u.ID, body.GroupID, body.Name, body.Currency)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -51,6 +55,7 @@ func (s *Server) createCategory(w http.ResponseWriter, r *http.Request, u *auth.
 }
 
 func (s *Server) assign(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		CategoryID int64  `json:"category_id"`
 		Month      string `json:"month"`
@@ -60,7 +65,7 @@ func (s *Server) assign(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		writeErr(w, err)
 		return
 	}
-	if err := s.Ledger.Assign(u.ID, body.CategoryID, body.Month, body.Amount); err != nil {
+	if err := ledger.Assign(ctx, u.ID, body.CategoryID, body.Month, body.Amount); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -68,6 +73,7 @@ func (s *Server) assign(w http.ResponseWriter, r *http.Request, u *auth.User) {
 }
 
 func (s *Server) cover(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		FromCategoryID int64  `json:"from_category_id"`
 		ToCategoryID   int64  `json:"to_category_id"`
@@ -78,7 +84,7 @@ func (s *Server) cover(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		writeErr(w, err)
 		return
 	}
-	if err := s.Ledger.Cover(u.ID, body.FromCategoryID, body.ToCategoryID, body.Month, body.Amount); err != nil {
+	if err := ledger.Cover(ctx, u.ID, body.FromCategoryID, body.ToCategoryID, body.Month, body.Amount); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -86,6 +92,7 @@ func (s *Server) cover(w http.ResponseWriter, r *http.Request, u *auth.User) {
 }
 
 func (s *Server) renameGroup(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var body struct {
 		Name string `json:"name"`
@@ -94,7 +101,7 @@ func (s *Server) renameGroup(w http.ResponseWriter, r *http.Request, u *auth.Use
 		writeErr(w, err)
 		return
 	}
-	g, err := s.Ledger.RenameGroup(u.ID, id, body.Name)
+	g, err := ledger.RenameGroup(ctx, u.ID, id, body.Name)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -103,6 +110,7 @@ func (s *Server) renameGroup(w http.ResponseWriter, r *http.Request, u *auth.Use
 }
 
 func (s *Server) updateCategory(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var body struct {
 		GroupID int64  `json:"group_id"`
@@ -114,18 +122,18 @@ func (s *Server) updateCategory(w http.ResponseWriter, r *http.Request, u *auth.
 		return
 	}
 	if body.Hidden == nil || body.Name != "" || body.GroupID != 0 {
-		if _, err := s.Ledger.UpdateCategory(u.ID, id, body.GroupID, body.Name); err != nil {
+		if _, err := ledger.UpdateCategory(ctx, u.ID, id, body.GroupID, body.Name); err != nil {
 			writeErr(w, err)
 			return
 		}
 	}
 	if body.Hidden != nil {
-		if err := s.Ledger.SetCategoryHidden(u.ID, id, *body.Hidden); err != nil {
+		if err := ledger.SetCategoryHidden(ctx, u.ID, id, *body.Hidden); err != nil {
 			writeErr(w, err)
 			return
 		}
 	}
-	c, err := s.Ledger.GetCategory(u.ID, id)
+	c, err := ledger.GetCategory(ctx, u.ID, id)
 	if err != nil {
 		writeErr(w, err)
 		return

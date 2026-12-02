@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"database/sql"
 	"errors"
 	"time"
 )
@@ -9,39 +8,6 @@ import (
 var ErrNotFound = errors.New("not found")
 
 var ErrConflict = errors.New("conflict")
-
-type Store struct {
-	DB *sql.DB
-	tx *sql.Tx
-}
-
-type querier interface {
-	Exec(query string, args ...any) (sql.Result, error)
-	Query(query string, args ...any) (*sql.Rows, error)
-	QueryRow(query string, args ...any) *sql.Row
-}
-
-func (s *Store) db() querier {
-	if s.tx != nil {
-		return s.tx
-	}
-	return s.DB
-}
-
-func (s *Store) InTx(fn func(*Store) error) error {
-	if s.tx != nil {
-		return fn(s)
-	}
-	tx, err := s.DB.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := fn(&Store{DB: s.DB, tx: tx}); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
 
 func now() string { return time.Now().UTC().Format(time.RFC3339) }
 

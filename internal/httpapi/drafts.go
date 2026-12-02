@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 )
 
 func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		Text      string  `json:"text"`
 		AccountID *int64  `json:"account_id"`
@@ -23,7 +25,7 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 		writeErr(w, err)
 		return
 	}
-	res, err := s.addNote(u.ID, body.Text, body.AccountID, body.Currency)
+	res, err := s.addNote(ctx, u.ID, body.Text, body.AccountID, body.Currency)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -31,10 +33,10 @@ func (s *Server) createNote(w http.ResponseWriter, r *http.Request, u *auth.User
 	writeJSON(w, http.StatusCreated, res)
 }
 
-func (s *Server) addNote(userID int64, text string, accountID *int64, currency *string) (*noteResponse, error) {
+func (s *Server) addNote(ctx context.Context, userID int64, text string, accountID *int64, currency *string) (*noteResponse, error) {
 	amount, cur, perr := notes.Parse(text, currency)
 	if cur == nil && accountID != nil {
-		if a, err := s.Ledger.GetAccount(userID, *accountID); err == nil {
+		if a, err := ledger.GetAccount(ctx, userID, *accountID); err == nil {
 			c := a.Currency
 			cur = &c
 			if perr != nil && *perr == "could not detect currency" {
@@ -44,10 +46,10 @@ func (s *Server) addNote(userID int64, text string, accountID *int64, currency *
 	}
 	var suggested *int64
 	if strings.TrimSpace(text) != "" {
-		suggested = s.suggest(userID, text, cur)
+		suggested = s.suggest(ctx, userID, text, cur)
 	}
 	if cur == nil && suggested != nil {
-		if c, err := s.Ledger.GetCategory(userID, *suggested); err == nil {
+		if c, err := ledger.GetCategory(ctx, userID, *suggested); err == nil {
 			cc := c.Currency
 			cur = &cc
 			if perr != nil && *perr == "could not detect currency" {
@@ -55,11 +57,11 @@ func (s *Server) addNote(userID int64, text string, accountID *int64, currency *
 			}
 		}
 	}
-	d, err := s.Ledger.InsertDraft(userID, text, amount, cur, accountID, suggested, perr)
+	d, err := ledger.InsertDraft(ctx, userID, text, amount, cur, accountID, suggested, perr)
 	if err != nil {
 		return nil, err
 	}
-	return &noteResponse{Draft: d, Category: s.noteCategory(userID, d)}, nil
+	return &noteResponse{Draft: d, Category: s.noteCategory(ctx, userID, d)}, nil
 }
 
 type noteResponse struct {
@@ -79,20 +81,20 @@ type noteCategory struct {
 	Notice         string `json:"notice"`
 }
 
-func (s *Server) noteCategory(userID int64, d *ledger.Draft) *noteCategory {
+func (s *Server) noteCategory(ctx context.Context, userID int64, d *ledger.Draft) *noteCategory {
 	if d.SuggestedCategoryID == nil {
 		return nil
 	}
-	c, err := s.Ledger.GetCategory(userID, *d.SuggestedCategoryID)
+	c, err := ledger.GetCategory(ctx, userID, *d.SuggestedCategoryID)
 	if err != nil {
 		return nil
 	}
 	month := time.Now().In(laPazTZ()).Format("2006-01")
-	avail, err := s.Ledger.CategoryAvailable(userID, c.ID, month)
+	avail, err := ledger.CategoryAvailable(ctx, userID, c.ID, month)
 	if err != nil {
 		return nil
 	}
-	rta, err := s.Ledger.ReadyToAssign(userID, c.Currency)
+	rta, err := ledger.ReadyToAssign(ctx, userID, c.Currency)
 	if err != nil {
 		return nil
 	}
@@ -119,7 +121,8 @@ func (s *Server) noteCategory(userID int64, d *ledger.Draft) *noteCategory {
 }
 
 func (s *Server) listDrafts(w http.ResponseWriter, r *http.Request, u *auth.User) {
-	ds, err := s.Ledger.ListDrafts(u.ID)
+	ctx := r.Context()
+	ds, err := ledger.ListDrafts(ctx, u.ID)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -128,6 +131,7 @@ func (s *Server) listDrafts(w http.ResponseWriter, r *http.Request, u *auth.User
 }
 
 func (s *Server) confirmDraft(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var body struct {
 		AccountID           int64  `json:"account_id"`
@@ -142,7 +146,7 @@ func (s *Server) confirmDraft(w http.ResponseWriter, r *http.Request, u *auth.Us
 		writeErr(w, err)
 		return
 	}
-	res, err := s.Ledger.ConfirmDraft(u.ID, id, body.AccountID, body.CategoryID, body.Amount, body.Date, body.Payee, body.Memo, body.CoverFromCategoryID)
+	res, err := ledger.ConfirmDraft(ctx, u.ID, id, body.AccountID, body.CategoryID, body.Amount, body.Date, body.Payee, body.Memo, body.CoverFromCategoryID)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -151,23 +155,24 @@ func (s *Server) confirmDraft(w http.ResponseWriter, r *http.Request, u *auth.Us
 }
 
 func (s *Server) deleteDraft(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err := s.Ledger.DeleteDraft(u.ID, id); err != nil {
+	if err := ledger.DeleteDraft(ctx, u.ID, id); err != nil {
 		writeErr(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
+func (s *Server) suggest(ctx context.Context, userID int64, text string, currency *string) *int64 {
 	if s.Classifier == nil {
 		return nil
 	}
-	cats, err := s.Ledger.ListCategories(userID)
+	cats, err := ledger.ListCategories(ctx, userID)
 	if err != nil {
 		return nil
 	}
-	payees, err := s.Ledger.TopPayees(userID, 8)
+	payees, err := ledger.TopPayees(ctx, userID, 8)
 	if err != nil {
 		return nil
 	}
@@ -206,6 +211,7 @@ func (s *Server) suggest(userID int64, text string, currency *string) *int64 {
 }
 
 func (s *Server) suggestCategory(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		Text     string `json:"text"`
 		Currency string `json:"currency"`
@@ -224,7 +230,7 @@ func (s *Server) suggestCategory(w http.ResponseWriter, r *http.Request, u *auth
 		return
 	}
 	c := string(cur)
-	writeJSON(w, http.StatusOK, map[string]*int64{"category_id": s.suggest(u.ID, body.Text, &c)})
+	writeJSON(w, http.StatusOK, map[string]*int64{"category_id": s.suggest(ctx, u.ID, body.Text, &c)})
 }
 
 func laPazTZ() *time.Location {

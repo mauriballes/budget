@@ -1,4 +1,4 @@
-package httpapi
+package httpapi_test
 
 import (
 	"bytes"
@@ -14,10 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"app/internal/auth"
-	"app/internal/db"
+	"app/internal/httpapi"
 	"app/internal/jev"
-	"app/internal/ledger"
+	"app/tests"
 )
 
 var errJevDown = errors.New("jev down")
@@ -29,18 +28,11 @@ func setup(t *testing.T) *httptest.Server {
 
 func setupClassifier(t *testing.T, c jev.Classifier) *httptest.Server {
 	t.Helper()
-	dir := t.TempDir()
-	conn, err := db.Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Close() })
-	srv := &Server{
-		Auth:       &auth.Store{DB: conn, AdminEmail: "admin@example.com"},
-		Ledger:     &ledger.Store{DB: conn},
-		Classifier: c,
-	}
-	ts := httptest.NewServer(srv.Handler())
+	app := tests.New(t)
+	h := (&httpapi.Server{AdminEmail: "admin@example.com", Classifier: c}).Handler()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r.WithContext(app.Context()))
+	}))
 	t.Cleanup(ts.Close)
 	return ts
 }
@@ -1129,7 +1121,7 @@ func TestMCP(t *testing.T) {
 	if init["protocolVersion"] != "2025-06-18" || init["capabilities"].(map[string]any)["tools"] == nil {
 		t.Fatalf("initialize %+v", init)
 	}
-	if v := call(c, bearer, "initialize", map[string]any{"protocolVersion": "1999-01-01"})["result"].(map[string]any)["protocolVersion"]; v != mcpVersions[0] {
+	if v := call(c, bearer, "initialize", map[string]any{"protocolVersion": "1999-01-01"})["result"].(map[string]any)["protocolVersion"]; v != httpapi.MCPVersions[0] {
 		t.Fatalf("unsupported version answered %v", v)
 	}
 	if st := c.json("POST", "/mcp", map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"}, bearer, nil); st != 202 {
@@ -1203,4 +1195,12 @@ func TestMCP(t *testing.T) {
 	if _, data := tool(other, obearer, "add_note", map[string]any{"text": "x 5 bs"}); data["suggested_category_id"] != nil || data["category"] != nil {
 		t.Fatalf("other user's note used my categories %+v", data)
 	}
+}
+
+func laPazTZ() *time.Location {
+	loc, err := time.LoadLocation("America/La_Paz")
+	if err != nil {
+		return time.FixedZone("America/La_Paz", -4*3600)
+	}
+	return loc
 }

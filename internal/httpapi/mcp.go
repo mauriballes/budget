@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"app/internal/auth"
+	"app/internal/ledger"
 	"app/internal/money"
 )
 
@@ -28,6 +30,7 @@ type rpcError struct {
 }
 
 func (s *Server) mcp(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var req rpcRequest
 	if err := readJSON(r, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": rpcError{-32700, "parse error: one JSON-RPC message per request"}})
@@ -37,7 +40,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
-	result, rerr := s.mcpDispatch(u.ID, req)
+	result, rerr := s.mcpDispatch(ctx, u.ID, req)
 	resp := map[string]any{"jsonrpc": "2.0", "id": req.ID}
 	if rerr != nil {
 		resp["error"] = rerr
@@ -47,7 +50,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-func (s *Server) mcpDispatch(userID int64, req rpcRequest) (any, *rpcError) {
+func (s *Server) mcpDispatch(ctx context.Context, userID int64, req rpcRequest) (any, *rpcError) {
 	switch req.Method {
 	case "initialize":
 		var p struct {
@@ -84,11 +87,11 @@ func (s *Server) mcpDispatch(userID int64, req rpcRequest) (any, *rpcError) {
 		var err error
 		switch p.Name {
 		case "add_note":
-			text, data, err = s.toolAddNote(userID, p.Arguments)
+			text, data, err = s.toolAddNote(ctx, userID, p.Arguments)
 		case "list_categories":
-			text, data, err = s.toolListCategories(userID, p.Arguments)
+			text, data, err = s.toolListCategories(ctx, userID, p.Arguments)
 		case "ready_to_assign":
-			text, data, err = s.toolReadyToAssign(userID)
+			text, data, err = s.toolReadyToAssign(ctx, userID)
 		default:
 			return nil, &rpcError{-32602, "unknown tool: " + p.Name}
 		}
@@ -151,7 +154,7 @@ func strictArgs(raw json.RawMessage, v any) error {
 	return nil
 }
 
-func (s *Server) toolAddNote(userID int64, raw json.RawMessage) (string, any, error) {
+func (s *Server) toolAddNote(ctx context.Context, userID int64, raw json.RawMessage) (string, any, error) {
 	var a struct {
 		Text      string  `json:"text"`
 		Currency  *string `json:"currency"`
@@ -163,7 +166,7 @@ func (s *Server) toolAddNote(userID int64, raw json.RawMessage) (string, any, er
 	if strings.TrimSpace(a.Text) == "" {
 		return "", nil, errors.New("text is required")
 	}
-	res, err := s.addNote(userID, a.Text, a.AccountID, a.Currency)
+	res, err := s.addNote(ctx, userID, a.Text, a.AccountID, a.Currency)
 	if err != nil {
 		return "", nil, err
 	}
@@ -188,7 +191,7 @@ type mcpCategory struct {
 	Empty     bool   `json:"empty"`
 }
 
-func (s *Server) toolListCategories(userID int64, raw json.RawMessage) (string, any, error) {
+func (s *Server) toolListCategories(ctx context.Context, userID int64, raw json.RawMessage) (string, any, error) {
 	var a struct {
 		Currency  string `json:"currency"`
 		EmptyOnly bool   `json:"empty_only"`
@@ -197,7 +200,7 @@ func (s *Server) toolListCategories(userID int64, raw json.RawMessage) (string, 
 		return "", nil, err
 	}
 	month := time.Now().In(laPazTZ()).Format("2006-01")
-	plan, err := s.Ledger.Plan(userID, month)
+	plan, err := ledger.MonthPlan(ctx, userID, month)
 	if err != nil {
 		return "", nil, err
 	}
@@ -227,8 +230,8 @@ func (s *Server) toolListCategories(userID int64, raw json.RawMessage) (string, 
 	return month + "\n" + text, map[string]any{"month": month, "categories": cats}, nil
 }
 
-func (s *Server) toolReadyToAssign(userID int64) (string, any, error) {
-	plan, err := s.Ledger.Plan(userID, time.Now().In(laPazTZ()).Format("2006-01"))
+func (s *Server) toolReadyToAssign(ctx context.Context, userID int64) (string, any, error) {
+	plan, err := ledger.MonthPlan(ctx, userID, time.Now().In(laPazTZ()).Format("2006-01"))
 	if err != nil {
 		return "", nil, err
 	}

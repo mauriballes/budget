@@ -1,11 +1,14 @@
 package ledger
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"go.laravel.com/db"
 )
 
 type Draft struct {
@@ -20,14 +23,14 @@ type Draft struct {
 	CreatedAt           string  `json:"created_at"`
 }
 
-func (s *Store) InsertDraft(userID int64, raw string, amount *int64, currency *string, accountID, suggested *int64, parseErr *string) (*Draft, error) {
+func InsertDraft(ctx context.Context, userID int64, raw string, amount *int64, currency *string, accountID, suggested *int64, parseErr *string) (*Draft, error) {
 	if accountID != nil {
-		if _, err := s.GetAccount(userID, *accountID); err != nil {
+		if _, err := GetAccount(ctx, userID, *accountID); err != nil {
 			return nil, err
 		}
 	}
 	nows := now()
-	res, err := s.db().Exec(
+	res, err := db.From(ctx).ExecContext(ctx,
 		`INSERT INTO drafts (user_id, raw_text, amount, currency, account_id, suggested_category_id, parse_error, status, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
 		userID, raw, amount, currency, accountID, suggested, parseErr, nows,
@@ -36,15 +39,15 @@ func (s *Store) InsertDraft(userID int64, raw string, amount *int64, currency *s
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	return s.GetDraft(userID, id)
+	return GetDraft(ctx, userID, id)
 }
 
-func (s *Store) GetDraft(userID, id int64) (*Draft, error) {
+func GetDraft(ctx context.Context, userID, id int64) (*Draft, error) {
 	var d Draft
 	var amount sql.NullInt64
 	var cur, perr sql.NullString
 	var acct, sug sql.NullInt64
-	err := s.db().QueryRow(
+	err := db.From(ctx).QueryRowContext(ctx,
 		`SELECT id, raw_text, amount, currency, account_id, suggested_category_id, parse_error, status, created_at
 		 FROM drafts WHERE id = ? AND user_id = ?`, id, userID,
 	).Scan(&d.ID, &d.RawText, &amount, &cur, &acct, &sug, &perr, &d.Status, &d.CreatedAt)
@@ -72,8 +75,8 @@ func (s *Store) GetDraft(userID, id int64) (*Draft, error) {
 	return &d, nil
 }
 
-func (s *Store) ListDrafts(userID int64) ([]Draft, error) {
-	rows, err := s.db().Query(
+func ListDrafts(ctx context.Context, userID int64) ([]Draft, error) {
+	rows, err := db.From(ctx).QueryContext(ctx,
 		`SELECT id FROM drafts WHERE user_id = ? AND status = 'pending' ORDER BY id`, userID,
 	)
 	if err != nil {
@@ -93,7 +96,7 @@ func (s *Store) ListDrafts(userID int64) ([]Draft, error) {
 	}
 	out := []Draft{}
 	for _, id := range ids {
-		d, err := s.GetDraft(userID, id)
+		d, err := GetDraft(ctx, userID, id)
 		if err != nil {
 			return nil, err
 		}
@@ -102,8 +105,8 @@ func (s *Store) ListDrafts(userID int64) ([]Draft, error) {
 	return out, nil
 }
 
-func (s *Store) DeleteDraft(userID, id int64) error {
-	res, err := s.db().Exec(`DELETE FROM drafts WHERE id = ? AND user_id = ? AND status = 'pending'`, id, userID)
+func DeleteDraft(ctx context.Context, userID, id int64) error {
+	res, err := db.From(ctx).ExecContext(ctx, `DELETE FROM drafts WHERE id = ? AND user_id = ? AND status = 'pending'`, id, userID)
 	if err != nil {
 		return err
 	}
@@ -122,8 +125,8 @@ type ConfirmResult struct {
 	ReadyToAssign   int64        `json:"ready_to_assign"`
 }
 
-func (s *Store) ConfirmDraft(userID, draftID, accountID, categoryID, amount int64, date, payee, memo string, coverFrom *int64) (*ConfirmResult, error) {
-	d, err := s.GetDraft(userID, draftID)
+func ConfirmDraft(ctx context.Context, userID, draftID, accountID, categoryID, amount int64, date, payee, memo string, coverFrom *int64) (*ConfirmResult, error) {
+	d, err := GetDraft(ctx, userID, draftID)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +142,7 @@ func (s *Store) ConfirmDraft(userID, draftID, accountID, categoryID, amount int6
 	if strings.TrimSpace(memo) == "" {
 		memo = d.RawText
 	}
-	t, err := s.AddTransaction(userID, Transaction{
+	t, err := AddTransaction(ctx, userID, Transaction{
 		AccountID:  accountID,
 		CategoryID: &categoryID,
 		Amount:     -amount,
@@ -151,42 +154,42 @@ func (s *Store) ConfirmDraft(userID, draftID, accountID, categoryID, amount int6
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.db().Exec(`UPDATE drafts SET status = 'posted' WHERE id = ? AND user_id = ?`, draftID, userID); err != nil {
+	if _, err := db.From(ctx).ExecContext(ctx, `UPDATE drafts SET status = 'posted' WHERE id = ? AND user_id = ?`, draftID, userID); err != nil {
 		return nil, err
 	}
-	if _, err := s.db().Exec(`UPDATE transactions SET draft_id = ? WHERE id = ? AND user_id = ?`, draftID, t.ID, userID); err != nil {
+	if _, err := db.From(ctx).ExecContext(ctx, `UPDATE transactions SET draft_id = ? WHERE id = ? AND user_id = ?`, draftID, t.ID, userID); err != nil {
 		return nil, err
 	}
 	month := date[:7]
 	if coverFrom != nil {
-		avail, err := s.categoryAvailable(userID, categoryID, month)
+		avail, err := categoryAvailable(ctx, userID, categoryID, month)
 		if err != nil {
 			return nil, err
 		}
 		if avail < 0 {
-			if err := s.Cover(userID, *coverFrom, categoryID, month, -avail); err != nil {
+			if err := Cover(ctx, userID, *coverFrom, categoryID, month, -avail); err != nil {
 				return nil, err
 			}
 		}
 	}
-	return s.confirmView(userID, t, categoryID, month)
+	return confirmView(ctx, userID, t, categoryID, month)
 }
 
-func (s *Store) confirmView(userID int64, t *Transaction, categoryID int64, month string) (*ConfirmResult, error) {
-	avail, err := s.categoryAvailable(userID, categoryID, month)
+func confirmView(ctx context.Context, userID int64, t *Transaction, categoryID int64, month string) (*ConfirmResult, error) {
+	avail, err := categoryAvailable(ctx, userID, categoryID, month)
 	if err != nil {
 		return nil, err
 	}
 	res := &ConfirmResult{Transaction: t, Overspent: avail < 0, Available: avail, CoverCandidates: []Category{}}
-	if res.ReadyToAssign, err = s.ReadyToAssign(userID, t.Currency); err != nil {
+	if res.ReadyToAssign, err = ReadyToAssign(ctx, userID, t.Currency); err != nil {
 		return nil, err
 	}
 	if avail < 0 {
-		cats, err := s.ListCategories(userID)
+		cats, err := ListCategories(ctx, userID)
 		if err != nil {
 			return nil, err
 		}
-		cat, err := s.GetCategory(userID, categoryID)
+		cat, err := GetCategory(ctx, userID, categoryID)
 		if err != nil {
 			return nil, err
 		}
@@ -194,7 +197,7 @@ func (s *Store) confirmView(userID int64, t *Transaction, categoryID int64, mont
 			if c.ID == categoryID || c.Currency != cat.Currency {
 				continue
 			}
-			c.Available, err = s.categoryAvailable(userID, c.ID, month)
+			c.Available, err = categoryAvailable(ctx, userID, c.ID, month)
 			if err != nil {
 				return nil, err
 			}

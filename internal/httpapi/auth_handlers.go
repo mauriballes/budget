@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app/internal/auth"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -21,6 +22,7 @@ func userJSON(u *auth.User) map[string]any {
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	var body struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
@@ -29,7 +31,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	u, err := s.Auth.Register(body.Email, body.Password)
+	u, err := auth.Register(ctx, body.Email, body.Password, s.AdminEmail)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -38,6 +40,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	var body struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
@@ -46,12 +49,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	u, err := s.Auth.Authenticate(body.Email, body.Password)
+	u, err := auth.Authenticate(ctx, body.Email, body.Password)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
-	id, exp, err := s.Auth.CreateSession(u.ID, 30*24*time.Hour)
+	id, exp, err := auth.CreateSession(ctx, u.ID, 30*24*time.Hour)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -61,14 +64,16 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	if c, err := r.Cookie("session"); err == nil {
-		_ = s.Auth.DeleteSession(c.Value)
+		_ = auth.DeleteSession(ctx, c.Value)
 	}
 	http.SetCookie(w, &http.Cookie{Name: "session", Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
 	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
 }
 
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	c, err := r.Cookie("session")
 	if err != nil || strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 		writeErr(w, auth.ErrForbidden)
@@ -86,7 +91,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u *auth.
 		writeErr(w, fmt.Errorf("current password is wrong"))
 		return
 	}
-	if err := s.Auth.SetPassword(u.ID, body.NewPassword, c.Value); err != nil {
+	if err := auth.SetPassword(ctx, u.ID, body.NewPassword, c.Value); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -98,7 +103,8 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, u *auth.User) {
 }
 
 func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request, u *auth.User) {
-	users, err := s.Auth.ListUsers()
+	ctx := r.Context()
+	users, err := auth.ListUsers(ctx)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -111,8 +117,9 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request, u *auth.User
 }
 
 func (s *Server) adminApprove(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err := s.Auth.SetStatus(id, "active"); err != nil {
+	if err := auth.SetStatus(ctx, id, "active"); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -120,8 +127,9 @@ func (s *Server) adminApprove(w http.ResponseWriter, r *http.Request, u *auth.Us
 }
 
 func (s *Server) adminReject(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err := s.Auth.SetStatus(id, "rejected"); err != nil {
+	if err := auth.SetStatus(ctx, id, "rejected"); err != nil {
 		writeErr(w, err)
 		return
 	}

@@ -15,8 +15,7 @@ import (
 )
 
 type Server struct {
-	Auth       *auth.Store
-	Ledger     *ledger.Store
+	AdminEmail string
 	Classifier jev.Classifier
 	Secret     string
 }
@@ -139,14 +138,15 @@ func (s *Server) setSession(w http.ResponseWriter, id string, exp time.Time) {
 }
 
 func (s *Server) userFromRequest(r *http.Request) (*auth.User, error) {
+	ctx := r.Context()
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
-		return s.Auth.UserForToken(strings.TrimPrefix(h, "Bearer "))
+		return auth.UserForToken(ctx, strings.TrimPrefix(h, "Bearer "))
 	}
 	c, err := r.Cookie("session")
 	if err != nil {
 		return nil, auth.ErrUnauthorized
 	}
-	return s.Auth.UserForSession(c.Value)
+	return auth.UserForSession(ctx, c.Value)
 }
 
 type handler func(w http.ResponseWriter, r *http.Request, u *auth.User)
@@ -174,12 +174,13 @@ func (s *Server) requireAdmin(h handler) http.HandlerFunc {
 
 func (s *Server) requireAgent(next handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
 		hdr := r.Header.Get("Authorization")
 		if !strings.HasPrefix(hdr, "Bearer ") {
 			writeErr(w, auth.ErrUnauthorized)
 			return
 		}
-		u, err := s.Auth.UserForToken(strings.TrimPrefix(hdr, "Bearer "))
+		u, err := auth.UserForToken(ctx, strings.TrimPrefix(hdr, "Bearer "))
 		if err != nil {
 			writeErr(w, err)
 			return

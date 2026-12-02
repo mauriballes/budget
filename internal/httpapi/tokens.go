@@ -8,6 +8,7 @@ import (
 )
 
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		Name string `json:"name"`
 	}
@@ -18,7 +19,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u *auth.Use
 	if body.Name == "" {
 		body.Name = "agent"
 	}
-	plain, prefix, err := s.Auth.CreateToken(u.ID, body.Name)
+	plain, prefix, err := auth.CreateToken(ctx, u.ID, body.Name)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -27,7 +28,8 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u *auth.Use
 }
 
 func (s *Server) listTokens(w http.ResponseWriter, r *http.Request, u *auth.User) {
-	toks, err := s.Auth.ListTokens(u.ID)
+	ctx := r.Context()
+	toks, err := auth.ListTokens(ctx, u.ID)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -36,8 +38,9 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request, u *auth.User
 }
 
 func (s *Server) deleteToken(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err := s.Auth.DeleteToken(u.ID, id); err != nil {
+	if err := auth.DeleteToken(ctx, u.ID, id); err != nil {
 		writeErr(w, err)
 		return
 	}

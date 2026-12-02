@@ -10,7 +10,8 @@ import (
 )
 
 func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request, u *auth.User) {
-	accts, err := s.Ledger.ListAccounts(u.ID)
+	ctx := r.Context()
+	accts, err := ledger.ListAccounts(ctx, u.ID)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -19,6 +20,7 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request, u *auth.Us
 }
 
 func (s *Server) createAccount(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		Name            string `json:"name"`
 		Type            string `json:"type"`
@@ -30,7 +32,7 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request, u *auth.U
 		writeErr(w, err)
 		return
 	}
-	a, err := s.Ledger.CreateAccount(u.ID, body.Name, body.Type, body.Currency, body.StartingBalance, body.Date)
+	a, err := ledger.CreateAccount(ctx, u.ID, body.Name, body.Type, body.Currency, body.StartingBalance, body.Date)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -39,6 +41,7 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request, u *auth.U
 }
 
 func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var body struct {
 		Closed *bool `json:"closed"`
@@ -51,7 +54,7 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request, u *auth.U
 		writeErr(w, fmt.Errorf("closed is required"))
 		return
 	}
-	a, err := s.Ledger.SetAccountClosed(u.ID, id, *body.Closed)
+	a, err := ledger.SetAccountClosed(ctx, u.ID, id, *body.Closed)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -60,8 +63,9 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request, u *auth.U
 }
 
 func (s *Server) listTxns(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	txns, err := s.Ledger.ListTransactions(u.ID, id)
+	txns, err := ledger.ListTransactions(ctx, u.ID, id)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -70,6 +74,7 @@ func (s *Server) listTxns(w http.ResponseWriter, r *http.Request, u *auth.User) 
 }
 
 func (s *Server) reconcile(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var body struct {
 		Balance int64  `json:"balance"`
@@ -79,11 +84,11 @@ func (s *Server) reconcile(w http.ResponseWriter, r *http.Request, u *auth.User)
 		writeErr(w, err)
 		return
 	}
-	if err := s.Ledger.Reconcile(u.ID, id, body.Balance, body.Date); err != nil {
+	if err := ledger.Reconcile(ctx, u.ID, id, body.Balance, body.Date); err != nil {
 		writeErr(w, err)
 		return
 	}
-	a, err := s.Ledger.GetAccount(u.ID, id)
+	a, err := ledger.GetAccount(ctx, u.ID, id)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -92,6 +97,7 @@ func (s *Server) reconcile(w http.ResponseWriter, r *http.Request, u *auth.User)
 }
 
 func (s *Server) createTxn(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		AccountID  int64  `json:"account_id"`
 		CategoryID *int64 `json:"category_id"`
@@ -104,7 +110,7 @@ func (s *Server) createTxn(w http.ResponseWriter, r *http.Request, u *auth.User)
 		writeErr(w, err)
 		return
 	}
-	t, err := s.Ledger.AddTransaction(u.ID, ledger.Transaction{
+	t, err := ledger.AddTransaction(ctx, u.ID, ledger.Transaction{
 		AccountID:  body.AccountID,
 		CategoryID: body.CategoryID,
 		Amount:     body.Amount,
@@ -120,6 +126,7 @@ func (s *Server) createTxn(w http.ResponseWriter, r *http.Request, u *auth.User)
 }
 
 func (s *Server) transfer(w http.ResponseWriter, r *http.Request, u *auth.User) {
+	ctx := r.Context()
 	var body struct {
 		FromAccountID int64  `json:"from_account_id"`
 		ToAccountID   int64  `json:"to_account_id"`
@@ -131,7 +138,7 @@ func (s *Server) transfer(w http.ResponseWriter, r *http.Request, u *auth.User) 
 		writeErr(w, err)
 		return
 	}
-	if err := s.Ledger.Transfer(u.ID, body.FromAccountID, body.ToAccountID, body.Amount, body.Date, body.Memo); err != nil {
+	if err := ledger.Transfer(ctx, u.ID, body.FromAccountID, body.ToAccountID, body.Amount, body.Date, body.Memo); err != nil {
 		writeErr(w, err)
 		return
 	}
