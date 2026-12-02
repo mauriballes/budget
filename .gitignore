@@ -2,11 +2,12 @@ data/
 *.db
 *.db-wal
 *.db-shm
-web/node_modules/
-web/dist/
+node_modules/
+/public/build
+/public/hot
 .env
 .DS_Store
 /tmp/
 .amp/portals/
-web/test-results/
-web/playwright-report/
+test-results/
+playwright-report/

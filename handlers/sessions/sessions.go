@@ -1,0 +1,63 @@
+package sessions
+
+import (
+	"errors"
+
+	lauth "go.laravel.com/auth"
+	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/internal/auth"
+	"app/models"
+)
+
+type Login struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (f *Login) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Email, rule.Required),
+		rule.Field(&f.Password, rule.Required),
+	)
+}
+
+func Create(r *web.Request) *web.Response {
+	return inertia.Render("Login")
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[Login]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	u, err := auth.Authenticate(r, form.Email, form.Password)
+	switch {
+	case errors.Is(err, auth.ErrInvalidLogin), errors.Is(err, auth.ErrPending), errors.Is(err, auth.ErrRejected):
+		return web.Invalid("email", err.Error())
+	case err != nil:
+		return web.Fail(err)
+	}
+	if err := LogIn(r, u); err != nil {
+		return web.Fail(err)
+	}
+	return lauth.RedirectIntended("/")
+}
+
+func Destroy(r *web.Request) *web.Response {
+	if lauth.Check(r) {
+		if err := lauth.Logout(r); err != nil {
+			return web.Fail(err)
+		}
+	}
+	inertia.ClearHistory(r)
+	return web.RedirectRoute("login")
+}
+
+func LogIn(r *web.Request, u *auth.User) error {
+	user := models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status, IsAdmin: u.IsAdmin, CreatedAt: u.CreatedAt}
+	return lauth.Login(r, &user, false)
+}

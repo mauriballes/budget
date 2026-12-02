@@ -1,0 +1,52 @@
+package tokens
+
+import (
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/handlers/pages"
+	"app/internal/auth"
+)
+
+type NewToken struct {
+	Name string `json:"name"`
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Bind[NewToken]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if form.Name == "" {
+		form.Name = "agent"
+	}
+	plain, _, err := auth.CreateToken(r, pages.UserID(r), form.Name)
+	if err != nil {
+		return pages.Invalid("name", err)
+	}
+	inertia.Flash(r, "token", plain)
+	return web.Back()
+}
+
+func Destroy(r *web.Request) *web.Response {
+	id, err := r.PathInt("id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	uid := pages.UserID(r)
+	toks, err := auth.ListTokens(r, uid)
+	if err != nil {
+		return web.Fail(err)
+	}
+	name := ""
+	for _, t := range toks {
+		if t.ID == id {
+			name = t.Name
+		}
+	}
+	if err := auth.DeleteToken(r, uid, id); err != nil {
+		return pages.Invalid("token", err)
+	}
+	pages.Toast(r, "Revoked %s", name)
+	return web.Back()
+}

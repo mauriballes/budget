@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepares a fresh Amp orb: Go at the go.mod version, Go modules, web deps.
+# Prepares a fresh Amp orb: Go at the go.mod version, Go modules, npm deps, Playwright.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -27,12 +27,12 @@ step "go mod download"
 go mod download
 done_step
 
-step "npm ci (web)"
-if [ ! -d web/node_modules ] || [ web/package-lock.json -nt web/node_modules/.package-lock.json ]; then
-  (cd web && npm ci --no-audit --no-fund)
+step "npm ci"
+if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+  npm ci --no-audit --no-fund
 fi
 done_step
 
 step "Playwright Chromium (e2e)"
-(cd web && npx playwright install --with-deps chromium >/dev/null)
+npx playwright install --with-deps chromium >/dev/null
 done_step

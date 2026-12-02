@@ -1,1 +1,0 @@
-var e=[`BOB`,`USD`],t=[`checking`,`savings`,`cash`];export{e as n,t};

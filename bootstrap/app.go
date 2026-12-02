@@ -13,12 +13,15 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
+	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
 
 	"app/commands"
 	"app/database/migrations"
+	"app/handlers/pages"
 	appmiddleware "app/middleware"
 	"app/models"
+	"app/resources"
 	"app/routes"
 	"app/services"
 )
@@ -32,6 +35,7 @@ func Options() laravel.Options {
 		},
 		Configure:  configure,
 		Middleware: configureMiddleware,
+		Views:      resources.Views,
 		Users:      []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: migrations.All,
@@ -80,4 +84,9 @@ func configureMiddleware(m *laravel.Middleware, cfg *config.Config) {
 	}
 	m.Web.Remove(middleware.ValidateCSRFToken{})
 	m.Web.Append(appmiddleware.CSRFUnlessBearer{}, auth.Session[models.User]{})
+	m.Web.Append(inertia.Middleware{
+		Share:          pages.Share,
+		ErrorPage:      "Error",
+		EncryptHistory: true,
+	})
 }

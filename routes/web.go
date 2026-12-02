@@ -3,17 +3,37 @@ package routes
 import (
 	"net/http"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/accounts"
 	"app/handlers/api"
-	"app/handlers/spa"
+	"app/handlers/approvals"
+	"app/handlers/assignments"
+	"app/handlers/categories"
+	"app/handlers/categorygroups"
+	"app/handlers/confirmations"
+	"app/handlers/covers"
+	"app/handlers/drafts"
+	"app/handlers/passwords"
+	"app/handlers/plan"
+	"app/handlers/reconciliations"
+	"app/handlers/registrations"
+	"app/handlers/rejections"
+	"app/handlers/sessions"
+	"app/handlers/settings"
+	"app/handlers/tokens"
+	"app/handlers/transactions"
+	"app/handlers/transfers"
+	"app/handlers/users"
 	"app/middleware"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Prefix("/v1").JSON().Group(func(route *routing.Router) {
+	route.Prefix("/v1").JSON().Without(inertia.Middleware{}).Group(func(route *routing.Router) {
 		route.Post("/auth/register", api.Register)
 		route.Post("/auth/login", api.Login)
 		route.Post("/auth/logout", api.Logout)
@@ -60,5 +80,49 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 	})
 
-	route.Fallback(spa.Show)
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/login", sessions.Create).Name("login")
+		route.Post("/login", sessions.Store)
+		route.Post("/register", registrations.Store)
+	})
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Post("/logout", sessions.Destroy)
+
+		route.Get("/", plan.Show).Name("home")
+		route.Post("/assignments", assignments.Store)
+		route.Post("/covers", covers.Store)
+
+		route.Get("/inbox", drafts.Index)
+		route.Get("/inbox/{id}", drafts.Show)
+		route.Delete("/inbox/{id}", drafts.Destroy)
+		route.Post("/inbox/{id}/confirm", confirmations.Store)
+
+		route.Get("/accounts", accounts.Index)
+		route.Post("/accounts", accounts.Store)
+		route.Get("/accounts/{id}", accounts.Show)
+		route.Patch("/accounts/{id}", accounts.Update)
+		route.Post("/accounts/{id}/reconcile", reconciliations.Store)
+		route.Post("/transactions", transactions.Store)
+		route.Post("/transfers", transfers.Store)
+
+		route.Get("/settings", settings.Show)
+		route.Put("/settings/password", passwords.Update)
+		route.Post("/category-groups", categorygroups.Store)
+		route.Patch("/category-groups/{id}", categorygroups.Update)
+		route.Post("/categories", categories.Store)
+		route.Patch("/categories/{id}", categories.Update)
+		route.Post("/tokens", tokens.Store)
+		route.Delete("/tokens/{id}", tokens.Destroy)
+
+		route.Middleware(users.AdminOnly{}).Group(func(route *routing.Router) {
+			route.Get("/admin", users.Index)
+			route.Post("/admin/users/{id}/approve", approvals.Store)
+			route.Post("/admin/users/{id}/reject", rejections.Store)
+		})
+	})
+
+	route.Fallback(func(*web.Request) *web.Response {
+		return web.Abort(http.StatusNotFound)
+	})
 }

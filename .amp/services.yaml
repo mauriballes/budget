@@ -3,17 +3,19 @@ services:
     command: go run . migrate --force && go run .
     port: 8080
     health: /healthz
-    env:
-      DATA_DIR: ./data
-      SERVER_PORT: "8080"
-      APP_URL: http://localhost:8080
-      APP_KEY: base64:Cu95C7t/sCN3hAxsvkUbzRLHKdvZ0FSI/t8W8GpnMFo=
-      ADMIN_EMAIL: admin@example.com
-      SESSION_SECRET: dev
-  web:
-    command: npm run dev -- --host 0.0.0.0 --port "$PORT" --strictPort
-    cwd: web
-    port: 5173
     portal:
       title: Budget (dev)
       description: Register as admin@example.com to get an approved admin account.
+    env:
+      DATA_DIR: ./data
+      SERVER_PORT: "8080"
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_KEY: base64:Cu95C7t/sCN3hAxsvkUbzRLHKdvZ0FSI/t8W8GpnMFo=
+      ADMIN_EMAIL: admin@example.com
+      SESSION_SECRET: dev
+  vite:
+    command: VITE_ORIGIN="$(amp orb portal 5173 --title 'Vite (assets)' 2>/dev/null | tail -1 | sed 's#/$##')" npm run dev -- --host 0.0.0.0 --port "$PORT" --strictPort
+    port: 5173
+    portal:
+      title: Vite (assets)
