@@ -126,53 +126,58 @@ type ConfirmResult struct {
 }
 
 func ConfirmDraft(ctx context.Context, userID, draftID, accountID, categoryID, amount int64, date, payee, memo string, coverFrom *int64) (*ConfirmResult, error) {
-	d, err := GetDraft(ctx, userID, draftID)
-	if err != nil {
-		return nil, err
-	}
-	if d.Status != "pending" {
-		return nil, ErrConflict
-	}
-	if amount <= 0 {
-		return nil, fmt.Errorf("amount must be positive")
-	}
-	if date == "" {
-		date = time.Now().In(laPaz()).Format("2006-01-02")
-	}
-	if strings.TrimSpace(memo) == "" {
-		memo = d.RawText
-	}
-	t, err := AddTransaction(ctx, userID, Transaction{
-		AccountID:  accountID,
-		CategoryID: &categoryID,
-		Amount:     -amount,
-		Date:       date,
-		Payee:      payee,
-		Memo:       memo,
-		Kind:       "outflow",
-	})
-	if err != nil {
-		return nil, err
-	}
-	if _, err := db.From(ctx).ExecContext(ctx, `UPDATE drafts SET status = 'posted' WHERE id = ? AND user_id = ?`, draftID, userID); err != nil {
-		return nil, err
-	}
-	if _, err := db.From(ctx).ExecContext(ctx, `UPDATE transactions SET draft_id = ? WHERE id = ? AND user_id = ?`, draftID, t.ID, userID); err != nil {
-		return nil, err
-	}
-	month := date[:7]
-	if coverFrom != nil {
-		avail, err := categoryAvailable(ctx, userID, categoryID, month)
+	return db.TransactionValue(ctx, func(ctx context.Context) (*ConfirmResult, error) {
+		d, err := GetDraft(ctx, userID, draftID)
 		if err != nil {
 			return nil, err
 		}
-		if avail < 0 {
-			if err := Cover(ctx, userID, *coverFrom, categoryID, month, -avail); err != nil {
+		if d.Status != "pending" {
+			return nil, ErrConflict
+		}
+		if amount <= 0 {
+			return nil, fmt.Errorf("amount must be positive")
+		}
+		if date == "" {
+			date = time.Now().In(laPaz()).Format("2006-01-02")
+		}
+		if _, err := time.Parse("2006-01-02", date); err != nil {
+			return nil, fmt.Errorf("date must be YYYY-MM-DD")
+		}
+		month := date[:7]
+		if strings.TrimSpace(memo) == "" {
+			memo = d.RawText
+		}
+		t, err := AddTransaction(ctx, userID, Transaction{
+			AccountID:  accountID,
+			CategoryID: &categoryID,
+			Amount:     -amount,
+			Date:       date,
+			Payee:      payee,
+			Memo:       memo,
+			Kind:       "outflow",
+		})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := db.From(ctx).ExecContext(ctx, `UPDATE drafts SET status = 'posted' WHERE id = ? AND user_id = ?`, draftID, userID); err != nil {
+			return nil, err
+		}
+		if _, err := db.From(ctx).ExecContext(ctx, `UPDATE transactions SET draft_id = ? WHERE id = ? AND user_id = ?`, draftID, t.ID, userID); err != nil {
+			return nil, err
+		}
+		if coverFrom != nil {
+			avail, err := categoryAvailable(ctx, userID, categoryID, month)
+			if err != nil {
 				return nil, err
 			}
+			if avail < 0 {
+				if err := Cover(ctx, userID, *coverFrom, categoryID, month, -avail); err != nil {
+					return nil, err
+				}
+			}
 		}
-	}
-	return confirmView(ctx, userID, t, categoryID, month)
+		return confirmView(ctx, userID, t, categoryID, month)
+	})
 }
 
 func confirmView(ctx context.Context, userID int64, t *Transaction, categoryID int64, month string) (*ConfirmResult, error) {

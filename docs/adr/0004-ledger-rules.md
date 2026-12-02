@@ -31,3 +31,4 @@ The product spec and `AGENTS.md` hold the core rules (minor units, no currency m
 ## Confirm
 
 - The UI's "after this spend" figure is a preview. The server recomputes on confirm.
+- Confirm is all or nothing: posting the spend, marking the draft posted, and the optional cover run in one database transaction, and the date must be `YYYY-MM-DD`. A cover that fails leaves the draft in the inbox and posts nothing.
