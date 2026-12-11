@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -27,14 +28,23 @@ import (
 )
 
 func Options() laravel.Options {
+	var trustedProxies string
 	return laravel.Options{
 		Routes: laravel.Routes{
 			Web:    routes.Web,
 			Bare:   routes.Agents,
 			Health: "/healthz",
 		},
-		Configure:  configure,
-		Middleware: configureMiddleware,
+		Configure: func(cfg *config.Config, env *config.Env) {
+			configure(cfg, env)
+			trustedProxies = env.String("TRUSTED_PROXIES", "")
+		},
+		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			configureMiddleware(m, cfg)
+			if trustedProxies != "" {
+				m.Proxies = strings.Split(trustedProxies, ",")
+			}
+		},
 		Views:      resources.Views,
 		Users:      []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Drivers:    []db.Driver{sqlite.Driver},

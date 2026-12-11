@@ -47,7 +47,7 @@ go run . migrate --force && go run . # serves pages + API on $SERVER_PORT (or $P
 amp orb services ensure              # in an orb: API on :8080 + Vite dev server, both with portals
 ```
 
-Env: `PORT` or `SERVER_PORT`, `DATA_DIR` (database at `DATA_DIR/budget.db` unless `DATABASE_URL`), `ADMIN_EMAIL` (that email is auto-approved admin on register), `SESSION_SECRET`, `TYPESAFE_API_KEY` (optional; drafts still land without it). Optional: `APP_KEY` (derived from `SESSION_SECRET` when unset), `APP_URL` (turns on the trusted-host check for that host). In the orb dev portal, register as `admin@example.com`. The orb has about 2 GB of RAM: stop the dev services before a full `go build` or e2e run.
+Env: `PORT` or `SERVER_PORT`, `DATA_DIR` (database at `DATA_DIR/budget.db` unless `DATABASE_URL`), `ADMIN_EMAIL` (that email is auto-approved admin on register), `SESSION_SECRET`, `TYPESAFE_API_KEY` (optional; drafts still land without it). Optional: `APP_KEY` (derived from `SESSION_SECRET` when unset), `APP_URL` (turns on the trusted-host check for that host), `TRUSTED_PROXIES` (comma-separated IPs, CIDRs, or `*` whose `X-Forwarded-*` headers count; replaces the private-range default). In the orb dev portal, register as `admin@example.com`. The orb has about 2 GB of RAM: stop the dev services before a full `go build` or e2e run.
 
 ## Rules
 

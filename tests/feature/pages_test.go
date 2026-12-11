@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"testing"
 
+	"go.laravel.com/laraveltest"
+
 	"app/internal/auth"
 	"app/internal/ledger"
 	"app/models"
@@ -31,6 +33,20 @@ func TestGuestsAreSentToLogin(t *testing.T) {
 	for _, path := range []string{"/", "/inbox", "/accounts", "/settings", "/admin"} {
 		client.Get(path).AssertRedirect("/login")
 	}
+}
+
+func TestRedirectsKeepHTTPSOnlyBehindTrustedProxies(t *testing.T) {
+	caddy := func(client *laraveltest.Client) *laraveltest.Client {
+		return client.WithIP("203.0.113.40").WithHeader("X-Forwarded-Proto", "https").WithoutRedirects()
+	}
+
+	caddy(tests.New(t)).Get("/").AssertHeader("Location", "http://example.com/login")
+
+	trusting := caddy(tests.New(t, laraveltest.Env(map[string]string{"TRUSTED_PROXIES": "10.0.0.0/8, *"})))
+	trusting.Get("/").AssertHeader("Location", "https://example.com/login")
+
+	listed := caddy(tests.New(t, laraveltest.Env(map[string]string{"TRUSTED_PROXIES": "10.0.0.1,203.0.113.40"})))
+	listed.Get("/").AssertHeader("Location", "https://example.com/login")
 }
 
 func TestPagesShowOnlyTheSignedInUsersData(t *testing.T) {
