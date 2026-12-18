@@ -10,13 +10,9 @@
 		class: className = ''
 	}: { value?: number | null; id: string; placeholder?: string; required?: boolean; class?: string } = $props();
 
-	let text = $state(value == null ? '' : toInput(value));
+	let typed = $state('');
+	const text = $derived(parseMoney(typed) === value ? typed : value == null ? '' : toInput(value));
 	const invalid = $derived(text.trim() !== '' && parseMoney(text) === null);
-
-	$effect(() => {
-		const v = value;
-		if (v == null ? parseMoney(text) !== null : parseMoney(text) !== v) text = v == null ? '' : toInput(v);
-	});
 </script>
 
 <Input
@@ -27,5 +23,5 @@
 	autocomplete="off"
 	class={className}
 	aria-invalid={invalid}
-	bind:value={() => text, (t) => ((text = t), (value = parseMoney(t)))}
+	bind:value={() => text, (t) => ((typed = t), (value = parseMoney(t)))}
 />

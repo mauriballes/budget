@@ -48,9 +48,7 @@
 					</div>
 				{/if}
 			{:else if draft}
-				{#key draft.id}
-					<ConfirmForm {draft} allCategories={categories} />
-				{/key}
+				<ConfirmForm {draft} allCategories={categories} />
 			{:else}
 				<p class="text-muted-foreground">This draft is gone. It was confirmed or dismissed.</p>
 			{/if}
