@@ -29,7 +29,7 @@ var errJevDown = errors.New("jev down")
 
 func setup(t *testing.T) *httptest.Server {
 	t.Helper()
-	return setupClassifier(t, jev.Fake{Choice: "Groceries (BOB)"})
+	return setupClassifier(t, jev.Fake{})
 }
 
 func setupClassifier(t *testing.T, c jev.Classifier) *httptest.Server {
@@ -241,7 +241,7 @@ func TestAdminAutoApproveAndIsolation(t *testing.T) {
 }
 
 func TestAssignRTAAndCover(t *testing.T) {
-	ts := setup(t)
+	ts := setupClassifier(t, jev.Fake{Choice: "Groceries (BOB)"})
 	c := newClient(t, ts.URL)
 	var u map[string]any
 	c.json("POST", "/v1/auth/register", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u)
@@ -1133,7 +1133,7 @@ func TestNoteKeepsExplicitCurrencyWithBadAmount(t *testing.T) {
 }
 
 func TestMCP(t *testing.T) {
-	ts := setup(t)
+	ts := setupClassifier(t, jev.Fake{Choice: "Groceries (BOB)"})
 	c := loginAdmin(t, ts)
 	var acct, g, groc, fun, old, snacks, tok, out map[string]any
 	c.json("POST", "/v1/accounts", map[string]any{"name": "Banco", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-01-01"}, nil, &acct)

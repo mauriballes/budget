@@ -1,6 +1,4 @@
-import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
-
-export const BASE = 'http://127.0.0.1:8181';
+import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 
 export const ADMIN = { email: 'admin@e2e.test', password: 'admin-pass-1' };
 export const MONTH = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date()).slice(0, 7);
@@ -39,7 +37,7 @@ export async function signInAdmin(req: APIRequestContext) {
 }
 
 export async function approve(userId: number) {
-	const admin = await request.newContext({ baseURL: BASE });
+	const admin = await request.newContext({ baseURL: test.info().project.use.baseURL });
 	await signInAdmin(admin);
 	await call(admin, 'POST', `/v1/admin/users/${userId}/approve`);
 	await admin.dispose();

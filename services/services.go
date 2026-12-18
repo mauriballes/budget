@@ -17,9 +17,14 @@ type Services struct {
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	classifier := jev.New(env.String("TYPESAFE_API_KEY", ""))
-	if u := env.String("JEV_BASE_URL", ""); u != "" {
-		classifier.BaseURL = u
+	var classifier jev.Classifier
+	key, baseURL := env.String("TYPESAFE_API_KEY", ""), env.String("JEV_BASE_URL", "")
+	if key != "" || baseURL != "" {
+		c := jev.New(key)
+		if baseURL != "" {
+			c.BaseURL = baseURL
+		}
+		classifier = c
 	}
 	return Services{
 		AdminEmail: env.String("ADMIN_EMAIL", ""),

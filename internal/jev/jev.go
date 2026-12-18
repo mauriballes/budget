@@ -28,9 +28,6 @@ func New(apiKey string) *Client {
 }
 
 func (c *Client) Classify(state string, categories map[string]string) (string, error) {
-	if c.APIKey == "" {
-		return "", fmt.Errorf("TYPESAFE_API_KEY not set")
-	}
 	if len(categories) == 0 {
 		return "", fmt.Errorf("no categories")
 	}
@@ -53,7 +50,9 @@ func (c *Client) Classify(state string, categories map[string]string) (string, e
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	if c.APIKey != "" {
+		req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {

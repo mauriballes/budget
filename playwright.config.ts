@@ -42,7 +42,6 @@ export default defineConfig({
 				DATA_DIR: dataDir,
 				ADMIN_EMAIL,
 				SESSION_SECRET: 'e2e',
-				TYPESAFE_API_KEY: 'e2e-dummy',
 				JEV_BASE_URL: `http://127.0.0.1:${STUB_PORT}`
 			}
 		}
