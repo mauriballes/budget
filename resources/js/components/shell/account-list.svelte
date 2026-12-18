@@ -26,7 +26,7 @@
 		<div class="flex flex-col">
 			<div class="flex items-baseline justify-between gap-2 px-3 pb-1 text-xs font-semibold">
 				<span class="text-muted-foreground">{s.currency}</span>
-				<span class={cn('tabular-nums', s.total < 0 && 'text-red-700 dark:text-red-300')}>{formatMoney(s.total)}</span>
+				<span class={cn('tabular-nums', s.total < 0 && 'text-destructive')}>{formatMoney(s.total)}</span>
 			</div>
 			{#each s.accounts as a (a.id)}
 				<a
@@ -41,7 +41,7 @@
 					<span class="min-w-0 truncate" title={a.name}>
 						{a.name}{#if a.closed}<span class="sr-only"> (closed)</span>{/if}
 					</span>
-					<span class={cn('shrink-0 tabular-nums', a.balance < 0 && 'text-red-700 dark:text-red-300')}>
+					<span class={cn('shrink-0 tabular-nums', a.balance < 0 && 'text-destructive')}>
 						{formatMoney(a.balance)}
 					</span>
 				</a>

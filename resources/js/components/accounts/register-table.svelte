@@ -33,7 +33,7 @@
 					<Table.Cell class="whitespace-nowrap tabular-nums">{t.date}</Table.Cell>
 					<Table.Cell>{t.payee || t.memo || ''}</Table.Cell>
 					<Table.Cell>{categoryLabel(t)}</Table.Cell>
-					<Table.Cell class={cn('text-right tabular-nums', t.amount < 0 ? '' : 'text-emerald-700')}>
+					<Table.Cell class={cn('text-right tabular-nums', t.amount < 0 ? '' : 'text-income')}>
 						{formatMoney(t.amount, t.currency)}
 					</Table.Cell>
 				</Table.Row>

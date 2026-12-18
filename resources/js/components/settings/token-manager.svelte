@@ -47,7 +47,7 @@
 	</form>
 
 	{#if created}
-		<div role="status" class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
+		<div role="status" class="rounded-md border-warning/40 bg-warning/10 border p-3 text-sm">
 			<p class="mb-1 font-medium">Copy this token now. It will not be shown again.</p>
 			<code aria-label="New token" class="break-all">{created}</code>
 			<div class="mt-2 flex gap-2">

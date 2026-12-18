@@ -24,7 +24,7 @@
 		<Card.Content>
 			{#if result}
 				{@const t = result.transaction}
-				<p role="status" class="mb-4 text-emerald-700">
+				<p role="status" class="text-income mb-4">
 					Saved {formatMoney(Math.abs(t.amount), t.currency)} from
 					{result.account_name || 'account'} to {result.category_name || 'category'} on {t.date}.
 				</p>

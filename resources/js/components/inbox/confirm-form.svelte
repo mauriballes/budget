@@ -98,7 +98,7 @@
 	</div>
 
 	{#if category && after != null}
-		<p role="status" class={after < 0 ? 'text-red-700' : 'text-muted-foreground'}>
+		<p role="status" class={after < 0 ? 'text-destructive' : 'text-muted-foreground'}>
 			{category.name} has {formatMoney(category.available, category.currency)} available;
 			after this spend {formatMoney(after, category.currency)}{after < 0 ? ' (overspent)' : ''}.
 		</p>

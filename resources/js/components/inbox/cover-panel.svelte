@@ -62,9 +62,9 @@
 	}
 </script>
 
-<section aria-labelledby="cover-title" class="flex flex-col gap-4 rounded-md border border-red-300 bg-red-50 p-4 dark:bg-red-950/30">
+<section aria-labelledby="cover-title" class="flex flex-col gap-4 rounded-md border-destructive/30 bg-destructive/5 border p-4">
 	<div>
-		<h3 id="cover-title" class="font-semibold text-red-800 dark:text-red-200">
+		<h3 id="cover-title" class="text-destructive font-semibold">
 			{categoryName} is overspent by {formatMoney(overspent, currency)}
 		</h3>
 		<p class="text-muted-foreground text-sm">
@@ -95,7 +95,7 @@
 										<Command.Item value={c.key} keywords={[c.name]} onSelect={() => ((fromId = c.key), (open = false))}>
 											<Check class={cn(fromId !== c.key && 'text-transparent')} />
 											<span class="flex-1">{c.name}</span>
-											<span class={cn('tabular-nums', c.available < amount! && 'text-red-700')}>
+											<span class={cn('tabular-nums', c.available < amount! && 'text-destructive')}>
 												{formatMoney(c.available, currency)}
 											</span>
 										</Command.Item>
@@ -113,7 +113,7 @@
 			<Button type="submit" disabled={form.processing || !from || !amount || amount <= 0}>Cover</Button>
 			{#if from && amount != null && amount > 0}
 				<p role="status" class="text-sm tabular-nums sm:col-span-3">
-					{from.name}: {fmt(from.available)} → <span class={cn(from.available - amount < 0 && 'text-red-700')}>{fmt(from.available - amount)}</span>
+					{from.name}: {fmt(from.available)} → <span class={cn(from.available - amount < 0 && 'text-destructive')}>{fmt(from.available - amount)}</span>
 					· {categoryName}: {fmt(-overspent)} → {fmt(amount - overspent)}
 				</p>
 			{/if}

@@ -14,7 +14,7 @@
 
 <Toaster richColors position="top-center" />
 <div class="flex min-h-dvh">
-	<aside class="bg-muted/40 hidden w-64 shrink-0 border-r md:block">
+	<aside class="bg-sidebar hidden w-64 shrink-0 border-r md:block">
 		<div class="sticky top-0 h-dvh"><AppNav /></div>
 	</aside>
 	<div class="flex min-w-0 flex-1 flex-col">

@@ -34,9 +34,9 @@
 				aria-label="Ready to Assign {cur}"
 				class={cn(
 					'rounded-md px-3 py-1.5 text-right',
-					amount > 0 && 'bg-emerald-600 text-white',
+					amount > 0 && 'bg-forest text-white',
 					amount === 0 && 'bg-muted',
-					amount < 0 && 'bg-red-600 text-white'
+					amount < 0 && 'bg-destructive text-white'
 				)}
 			>
 				<div class="text-xs opacity-80">Ready to Assign · {cur}</div>

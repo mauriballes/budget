@@ -1,5 +1,11 @@
 <script lang="ts">
 	import { inertia, router } from '@inertiajs/svelte';
+	import InboxIcon from '@lucide/svelte/icons/inbox';
+	import Landmark from '@lucide/svelte/icons/landmark';
+	import PiggyBank from '@lucide/svelte/icons/piggy-bank';
+	import SettingsIcon from '@lucide/svelte/icons/settings';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import BrandLogo from '#components/brand-logo.svelte';
 	import AccountList from '#components/shell/account-list.svelte';
 	import { Badge } from '#components/ui/badge/index.js';
 	import { Button } from '#components/ui/button/index.js';
@@ -9,11 +15,11 @@
 	let { onnavigate }: { onnavigate?: () => void } = $props();
 
 	const links = $derived([
-		{ href: '/', label: 'Plan' },
-		{ href: '/inbox', label: 'Inbox', count: shared.inboxCount },
-		{ href: '/accounts', label: 'Accounts' },
-		{ href: '/settings', label: 'Settings' },
-		...(shared.user?.is_admin ? [{ href: '/admin', label: 'Admin' }] : [])
+		{ href: '/', label: 'Plan', icon: PiggyBank },
+		{ href: '/inbox', label: 'Inbox', icon: InboxIcon, count: shared.inboxCount },
+		{ href: '/accounts', label: 'Accounts', icon: Landmark },
+		{ href: '/settings', label: 'Settings', icon: SettingsIcon },
+		...(shared.user?.is_admin ? [{ href: '/admin', label: 'Admin', icon: ShieldCheck }] : [])
 	]);
 
 	function active(href: string) {
@@ -24,8 +30,8 @@
 
 <div class="flex h-full flex-col gap-6 overflow-y-auto p-4">
 	<div>
-		<div class="text-lg font-semibold">Budget</div>
-		<div class="text-muted-foreground truncate text-sm">{shared.user?.email}</div>
+		<BrandLogo class="text-xl" />
+		<div class="text-muted-foreground mt-1 truncate text-sm">{shared.user?.email}</div>
 	</div>
 
 	<nav aria-label="Main" class="flex flex-col gap-1">
@@ -36,12 +42,13 @@
 				onclick={onnavigate}
 				aria-current={active(link.href) ? 'page' : undefined}
 				class={cn(
-					'hover:bg-muted flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium',
-					active(link.href) && 'bg-muted'
+					'hover:bg-muted flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium',
+					active(link.href) && 'bg-accent text-accent-foreground hover:bg-accent'
 				)}
 			>
+				<link.icon class="size-4 shrink-0" aria-hidden="true" />
 				{link.label}
-				{#if link.count}<Badge aria-label="{link.count} drafts">{link.count}</Badge>{/if}
+				{#if link.count}<Badge class="ml-auto" aria-label="{link.count} drafts">{link.count}</Badge>{/if}
 			</a>
 		{/each}
 	</nav>

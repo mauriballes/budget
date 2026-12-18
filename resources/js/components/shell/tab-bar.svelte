@@ -25,7 +25,7 @@
 			aria-label={tab.count ? `${tab.label}, ${tab.count} ${tab.count === 1 ? 'draft' : 'drafts'}` : tab.label}
 			class={cn(
 				'flex flex-col items-center gap-0.5 py-2 text-xs',
-				active(tab.href) ? 'text-foreground font-semibold' : 'text-muted-foreground'
+				active(tab.href) ? 'text-primary font-semibold' : 'text-muted-foreground'
 			)}
 		>
 			<span class="relative">
