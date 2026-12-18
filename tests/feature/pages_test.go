@@ -93,3 +93,77 @@ func TestACrossCurrencyCoverIsRejectedOnTheForm(t *testing.T) {
 		AssertRedirect("/inbox").
 		AssertInvalidMessage("from_category_id", "cover must be same currency")
 }
+
+func TestEditingATransactionMovesItToAnotherAccount(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	alice, bob := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com")
+	checking, _ := ledger.CreateAccount(ctx, alice.ID, "Checking", "checking", "BOB", 100000, "2026-11-01")
+	wallet, _ := ledger.CreateAccount(ctx, alice.ID, "Wallet", "cash", "BOB", 20000, "2026-11-01")
+	dollars, _ := ledger.CreateAccount(ctx, alice.ID, "Dollars", "savings", "USD", 5000, "2026-11-01")
+	group, _ := ledger.CreateGroup(ctx, alice.ID, "Everyday")
+	food, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Food", "BOB")
+	fun, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Fun", "BOB")
+	spend, err := ledger.AddTransaction(ctx, alice.ID, ledger.Transaction{AccountID: checking.ID, CategoryID: &food.ID, Amount: -4000, Date: "2026-11-05", Payee: "Lunch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/transactions/%d", spend.ID)
+	edit := func(accountID, categoryID int64, amount string) url.Values {
+		return url.Values{
+			"account_id":  {strconv.FormatInt(accountID, 10)},
+			"category_id": {strconv.FormatInt(categoryID, 10)},
+			"amount":      {amount},
+			"date":        {"2026-11-07"},
+			"payee":       {"Cinema"},
+			"memo":        {"with friends"},
+		}
+	}
+
+	client.ActingAs(bob).From("/accounts").Patch(path, edit(wallet.ID, fun.ID, "-5000")).
+		AssertInvalidMessage("amount", "not found")
+
+	client.ActingAs(alice).From("/accounts").Patch(path, edit(dollars.ID, fun.ID, "-5000")).
+		AssertInvalidMessage("amount", "transaction currency must match account")
+
+	client.ActingAs(alice).From(fmt.Sprintf("/accounts/%d", checking.ID)).Patch(path, edit(wallet.ID, fun.ID, "-5000")).
+		AssertRedirect(fmt.Sprintf("/accounts/%d", checking.ID))
+
+	for id, want := range map[int64]int64{checking.ID: 100000, wallet.ID: 15000} {
+		a, err := ledger.GetAccount(ctx, alice.ID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Balance != want {
+			t.Errorf("%s balance = %d, want %d", a.Name, a.Balance, want)
+		}
+	}
+	moved, _ := ledger.ListTransactions(ctx, alice.ID, wallet.ID)
+	last := moved[len(moved)-1]
+	if last.ID != spend.ID || *last.CategoryID != fun.ID || last.Date != "2026-11-07" || last.Payee != "Cinema" || last.Memo != "with friends" || last.Kind != "outflow" {
+		t.Errorf("edited transaction = %+v", last)
+	}
+	if avail, _ := ledger.CategoryAvailable(ctx, alice.ID, food.ID, "2026-11"); avail != 0 {
+		t.Errorf("Food available = %d, want 0 after the spend moved to Fun", avail)
+	}
+
+	if err := ledger.Transfer(ctx, alice.ID, checking.ID, wallet.ID, 1000, "2026-11-08", ""); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := ledger.ListTransactions(ctx, alice.ID, checking.ID)
+	transfer := rows[len(rows)-1]
+	client.ActingAs(alice).From("/accounts").Patch(fmt.Sprintf("/transactions/%d", transfer.ID), edit(checking.ID, fun.ID, "-2000")).
+		AssertInvalidMessage("amount", "transfers and reconciliations can't be changed")
+	client.ActingAs(alice).From("/accounts").Delete(fmt.Sprintf("/transactions/%d", transfer.ID)).
+		AssertInvalidMessage("amount", "transfers and reconciliations can't be changed")
+
+	client.ActingAs(bob).From("/accounts").Delete(path).AssertInvalidMessage("amount", "not found")
+	client.ActingAs(alice).From("/accounts").Delete(path).AssertRedirect("/accounts")
+	if w, _ := ledger.GetAccount(ctx, alice.ID, wallet.ID); w.Balance != 21000 {
+		t.Errorf("Wallet balance = %d, want 21000 after deleting the spend", w.Balance)
+	}
+	if avail, _ := ledger.CategoryAvailable(ctx, alice.ID, fun.ID, "2026-11"); avail != 0 {
+		t.Errorf("Fun available = %d, want 0 after deleting the spend", avail)
+	}
+	client.ActingAs(alice).From("/accounts").Delete(path).AssertInvalidMessage("amount", "not found")
+}

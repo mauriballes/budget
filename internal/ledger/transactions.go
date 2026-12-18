@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -22,7 +23,7 @@ type Transaction struct {
 	TransferID *int64 `json:"transfer_id,omitempty"`
 }
 
-func AddTransaction(ctx context.Context, userID int64, t Transaction) (*Transaction, error) {
+func prepareTransaction(ctx context.Context, userID int64, t *Transaction) (*Account, error) {
 	acct, err := GetAccount(ctx, userID, t.AccountID)
 	if err != nil {
 		return nil, err
@@ -55,6 +56,13 @@ func AddTransaction(ctx context.Context, userID int64, t Transaction) (*Transact
 			return nil, fmt.Errorf("category currency must match account")
 		}
 	}
+	return acct, nil
+}
+
+func AddTransaction(ctx context.Context, userID int64, t Transaction) (*Transaction, error) {
+	if _, err := prepareTransaction(ctx, userID, &t); err != nil {
+		return nil, err
+	}
 	res, err := db.From(ctx).ExecContext(ctx,
 		`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -65,6 +73,71 @@ func AddTransaction(ctx context.Context, userID int64, t Transaction) (*Transact
 	}
 	t.ID, _ = res.LastInsertId()
 	return &t, nil
+}
+
+func editableTransaction(ctx context.Context, userID, id int64) (currency string, err error) {
+	var accountID int64
+	var kind string
+	err = db.From(ctx).QueryRowContext(ctx,
+		`SELECT account_id, currency, kind FROM transactions WHERE id = ? AND user_id = ?`, id, userID,
+	).Scan(&accountID, &currency, &kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	if kind != "inflow" && kind != "outflow" {
+		return "", fmt.Errorf("transfers and reconciliations can't be changed")
+	}
+	acct, err := GetAccount(ctx, userID, accountID)
+	if err != nil {
+		return "", err
+	}
+	if acct.Closed {
+		return "", fmt.Errorf("reopen the account to change its transactions")
+	}
+	return currency, nil
+}
+
+func DeleteTransaction(ctx context.Context, userID, id int64) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := editableTransaction(ctx, userID, id); err != nil {
+			return err
+		}
+		_, err := db.From(ctx).ExecContext(ctx, `DELETE FROM transactions WHERE id = ? AND user_id = ?`, id, userID)
+		return err
+	})
+}
+
+func UpdateTransaction(ctx context.Context, userID int64, t Transaction) (*Transaction, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (*Transaction, error) {
+		currency, err := editableTransaction(ctx, userID, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := time.Parse("2006-01-02", t.Date); err != nil {
+			return nil, fmt.Errorf("date must be YYYY-MM-DD")
+		}
+		t.Currency = currency
+		t.Kind = ""
+		acct, err := prepareTransaction(ctx, userID, &t)
+		if err != nil {
+			return nil, err
+		}
+		if acct.Closed {
+			return nil, fmt.Errorf("can't move a transaction into a closed account")
+		}
+		_, err = db.From(ctx).ExecContext(ctx,
+			`UPDATE transactions SET account_id = ?, category_id = ?, amount = ?, date = ?, payee = ?, memo = ?, kind = ?
+			 WHERE id = ? AND user_id = ?`,
+			t.AccountID, t.CategoryID, t.Amount, t.Date, t.Payee, t.Memo, t.Kind, t.ID, userID,
+		)
+		if err != nil {
+			return nil, err
+		}
+		return &t, nil
+	})
 }
 
 func ListTransactions(ctx context.Context, userID, accountID int64) ([]Transaction, error) {

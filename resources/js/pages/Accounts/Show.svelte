@@ -50,7 +50,7 @@
 		</Card.Root>
 	{/if}
 
-	<RegisterTable {transactions} {categories} />
+	<RegisterTable {transactions} {categories} editable={!account.closed} />
 
 	{#if !account.closed}
 		<Card.Root>

@@ -104,6 +104,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Patch("/accounts/{id}", accounts.Update)
 		route.Post("/accounts/{id}/reconcile", reconciliations.Store)
 		route.Post("/transactions", transactions.Store)
+		route.Patch("/transactions/{id}", transactions.Update)
+		route.Delete("/transactions/{id}", transactions.Destroy)
 		route.Post("/transfers", transfers.Store)
 
 		route.Get("/settings", settings.Show)
