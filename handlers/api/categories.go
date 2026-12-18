@@ -1,9 +1,11 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"app/actions"
@@ -64,25 +66,40 @@ func CreateCategory(r *web.Request) *web.Response {
 
 func UpdateCategory(r *web.Request) *web.Response {
 	body, bad := Bind[struct {
-		GroupID int64  `json:"group_id"`
-		Name    string `json:"name"`
-		Hidden  *bool  `json:"hidden"`
+		GroupID *int64  `json:"group_id"`
+		Name    *string `json:"name"`
+		Hidden  *bool   `json:"hidden"`
 	}](r)
 	if bad != nil {
 		return bad
 	}
 	uid, id := userID(r), pathID(r)
-	if body.Hidden == nil || body.Name != "" || body.GroupID != 0 {
-		if _, err := ledger.UpdateCategory(r, uid, id, body.GroupID, body.Name); err != nil {
-			return Fail(err)
+	var c *ledger.Category
+	err := db.Transaction(r, func(ctx context.Context) error {
+		current, err := ledger.GetCategory(ctx, uid, id)
+		if err != nil {
+			return err
 		}
-	}
-	if body.Hidden != nil {
-		if err := ledger.SetCategoryHidden(r, uid, id, *body.Hidden); err != nil {
-			return Fail(err)
+		if body.Name != nil || body.GroupID != nil {
+			name, groupID := current.Name, current.GroupID
+			if body.Name != nil {
+				name = *body.Name
+			}
+			if body.GroupID != nil {
+				groupID = *body.GroupID
+			}
+			if _, err := ledger.UpdateCategory(ctx, uid, id, groupID, name); err != nil {
+				return err
+			}
 		}
-	}
-	c, err := ledger.GetCategory(r, uid, id)
+		if body.Hidden != nil {
+			if err := ledger.SetCategoryHidden(ctx, uid, id, *body.Hidden); err != nil {
+				return err
+			}
+		}
+		c, err = ledger.GetCategory(ctx, uid, id)
+		return err
+	})
 	if err != nil {
 		return Fail(err)
 	}
