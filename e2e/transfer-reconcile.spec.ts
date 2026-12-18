@@ -44,6 +44,12 @@ test('transfer between BOB accounts and reconcile the wallet', async ({ page }) 
 	const calendar = page.getByRole('application', { name: /Date picker/ });
 	await calendar.getByText('1', { exact: true }).first().click();
 	await expect(calendar).toHaveCount(0);
+	const dateButton = page.getByRole('button', { name: 'Date' });
+	const picked = await dateButton.textContent();
+	await dateButton.click();
+	await calendar.getByText('1', { exact: true }).first().click();
+	await expect(calendar).toHaveCount(0);
+	await expect(dateButton).toHaveText(picked!);
 	await page.getByRole('button', { name: 'Save transaction' }).click();
 	await expect(page.getByRole('row').filter({ hasText: 'Tip jar' })).toContainText(`${MONTH}-01`);
 

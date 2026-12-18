@@ -14,23 +14,28 @@
 
 	let { draft, allCategories }: { draft: Draft; allCategories: Category[] } = $props();
 
-	const initial = untrack(() => ({
-		accountId: String(
-			(shared.accounts.find((a) => a.id === draft.account_id && !a.closed) ??
-				shared.accounts.find((a) => !a.closed && (!draft.currency || a.currency === draft.currency)))?.id ?? ''
-		),
-		categoryId: draft.suggested_category_id ? String(draft.suggested_category_id) : '',
-		amount: draft.amount
-	}));
-	let accountId = $state(initial.accountId);
+	const draftId = $derived(draft.id);
+	const initial = $derived.by(() => {
+		draftId;
+		return untrack(() => ({
+			accountId: String(
+				(shared.accounts.find((a) => a.id === draft.account_id && !a.closed) ??
+					shared.accounts.find((a) => !a.closed && (!draft.currency || a.currency === draft.currency)))?.id ?? ''
+			),
+			categoryId: draft.suggested_category_id ? String(draft.suggested_category_id) : '',
+			amount: draft.amount,
+			date: today()
+		}));
+	});
+	let accountId = $derived(initial.accountId);
 	const account = $derived(shared.accounts.find((a) => String(a.id) === accountId && !a.closed));
 	const categories = $derived(allCategories.filter((c) => !c.hidden && (!account || c.currency === account.currency)));
-	let categoryId = $state(initial.categoryId);
+	let categoryId = $derived(initial.categoryId);
 	$effect(() => {
 		if (categoryId && !categories.some((c) => String(c.id) === categoryId)) categoryId = '';
 	});
-	let amount = $state<number | null>(initial.amount);
-	let date = $state(today());
+	let amount = $derived<number | null>(initial.amount);
+	let date = $derived(initial.date);
 	const form = useForm({});
 
 	const category = $derived(categories.find((c) => String(c.id) === categoryId));

@@ -29,7 +29,7 @@ var errJevDown = errors.New("jev down")
 
 func setup(t *testing.T) *httptest.Server {
 	t.Helper()
-	return setupClassifier(t, jev.Fake{Choice: "Groceries (BOB)"})
+	return setupClassifier(t, jev.Fake{})
 }
 
 func setupClassifier(t *testing.T, c jev.Classifier) *httptest.Server {
@@ -241,7 +241,7 @@ func TestAdminAutoApproveAndIsolation(t *testing.T) {
 }
 
 func TestAssignRTAAndCover(t *testing.T) {
-	ts := setup(t)
+	ts := setupClassifier(t, jev.Fake{Choice: "Groceries (BOB)"})
 	c := newClient(t, ts.URL)
 	var u map[string]any
 	c.json("POST", "/v1/auth/register", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u)
@@ -772,7 +772,7 @@ func TestRenameAndMoveCategory(t *testing.T) {
 		var cats []map[string]any
 		c.json("GET", "/v1/categories", nil, nil, &cats)
 		cat := cats[0]
-		return fmt.Sprintf("%v/%v/%v", cat["name"], cat["group_id"], cat["currency"])
+		return fmt.Sprintf("%v/%v/%v/%v", cat["name"], cat["group_id"], cat["currency"], cat["hidden"])
 	}
 	before := state()
 	rejected := []struct {
@@ -783,6 +783,7 @@ func TestRenameAndMoveCategory(t *testing.T) {
 		status int
 	}{
 		{"empty name", c, path, map[string]any{"group_id": fun["id"], "name": "  "}, 400},
+		{"empty name with hidden", c, path, map[string]any{"name": "", "hidden": true}, 400},
 		{"into another user's group", c, path, map[string]any{"group_id": og["id"], "name": "Food"}, 404},
 		{"other user edits my category", other, path, map[string]any{"group_id": og["id"], "name": "Mine"}, 404},
 		{"other user renames my group", other, "/v1/category-groups/" + itoa(int64(needs["id"].(float64))), map[string]any{"name": "Mine"}, 404},
@@ -803,11 +804,17 @@ func TestRenameAndMoveCategory(t *testing.T) {
 		t.Fatalf("group renamed by a rejected request: %+v", plan["groups"])
 	}
 
-	if st := c.json("PATCH", path, map[string]any{"group_id": fun["id"], "name": "Food"}, nil, &out); st != 200 {
-		t.Fatalf("update %d %+v", st, out)
+	if st := c.json("PATCH", path, map[string]any{"name": "Food"}, nil, &out); st != 200 {
+		t.Fatalf("rename %d %+v", st, out)
 	}
-	if got, want := state(), fmt.Sprintf("Food/%v/BOB", fun["id"]); got != want {
-		t.Fatalf("after update %s want %s", got, want)
+	if got, want := state(), fmt.Sprintf("Food/%v/BOB/false", needs["id"]); got != want {
+		t.Fatalf("after rename %s want %s", got, want)
+	}
+	if st := c.json("PATCH", path, map[string]any{"group_id": fun["id"]}, nil, &out); st != 200 {
+		t.Fatalf("move %d %+v", st, out)
+	}
+	if got, want := state(), fmt.Sprintf("Food/%v/BOB/false", fun["id"]); got != want {
+		t.Fatalf("after move %s want %s", got, want)
 	}
 	if st := c.json("PATCH", "/v1/category-groups/"+itoa(int64(fun["id"].(float64))), map[string]any{"name": "Eating"}, nil, &out); st != 200 {
 		t.Fatalf("rename group %d %+v", st, out)
@@ -1126,7 +1133,7 @@ func TestNoteKeepsExplicitCurrencyWithBadAmount(t *testing.T) {
 }
 
 func TestMCP(t *testing.T) {
-	ts := setup(t)
+	ts := setupClassifier(t, jev.Fake{Choice: "Groceries (BOB)"})
 	c := loginAdmin(t, ts)
 	var acct, g, groc, fun, old, snacks, tok, out map[string]any
 	c.json("POST", "/v1/accounts", map[string]any{"name": "Banco", "type": "checking", "currency": "BOB", "starting_balance": 10000, "date": "2026-01-01"}, nil, &acct)

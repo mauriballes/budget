@@ -19,7 +19,7 @@ In an orb (about 2 GB of RAM), stop the dev services first (`amp orb service sto
 
 `playwright.config.ts` starts two servers:
 - `e2e/jev-stub.mjs` on :8191. It picks the first category (by label) whose name appears in the note, else answers no choice, so the draft gets no suggestion. Same request and response shape as `internal/jev`.
-- The app on :8181 (`migrate --force`, then serve), with a fresh `DATA_DIR` in the temp directory, a fixed `APP_KEY` and `APP_URL`, `ADMIN_EMAIL=admin@e2e.test`, a dummy `TYPESAFE_API_KEY`, and `JEV_BASE_URL` pointing at the stub.
+- The app on :8181 (`migrate --force`, then serve), with a fresh `DATA_DIR` in the temp directory, a fixed `APP_KEY` and `APP_URL`, `ADMIN_EMAIL=admin@e2e.test`, and `JEV_BASE_URL` pointing at the stub.
 
 The `desktop` project runs every spec. `phone` (Pixel 7) runs only tests tagged `@phone`.
 

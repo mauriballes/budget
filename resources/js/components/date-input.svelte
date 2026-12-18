@@ -21,8 +21,7 @@
 	);
 
 	function pick(d: DateValue | undefined) {
-		if (!d) return;
-		value = d.toString();
+		value = (d ?? selected).toString();
 		open = false;
 	}
 </script>
@@ -41,6 +40,6 @@
 		align="start"
 		collisionPadding={8}
 	>
-		<Calendar type="single" value={selected} onValueChange={pick} calendarLabel="Date picker" initialFocus />
+		<Calendar type="single" value={selected} onValueChange={pick} preventDeselect calendarLabel="Date picker" initialFocus />
 	</Popover.Content>
 </Popover.Root>
