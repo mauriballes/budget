@@ -35,7 +35,7 @@
 				</Sheet.Root>
 			{/snippet}
 		</MonthHeader>
-		<main class="mx-auto w-full max-w-5xl flex-1 p-4 pb-20 md:pb-4">
+		<main class="mx-auto w-full max-w-5xl flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-4">
 			{@render children()}
 		</main>
 		<TabBar />
