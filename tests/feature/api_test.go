@@ -831,6 +831,47 @@ func TestRenameAndMoveCategory(t *testing.T) {
 	}
 }
 
+func TestMonthlyTarget(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	var group, rent, u, out map[string]any
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Rent", "currency": "BOB"}, nil, &rent)
+	path := "/v1/categories/" + itoa(int64(rent["id"].(float64)))
+	other := newClient(t, ts.URL)
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	c.json("POST", "/v1/admin/users/"+itoa(int64(u["id"].(float64)))+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+
+	steps := []struct {
+		name   string
+		by     *client
+		body   map[string]any
+		status int
+		want   string
+	}{
+		{"set", c, map[string]any{"target": 50000}, 200, "Rent/50000"},
+		{"negative", c, map[string]any{"target": -1}, 400, "Rent/50000"},
+		{"another user", other, map[string]any{"target": 100}, 404, "Rent/50000"},
+		{"rename keeps it", c, map[string]any{"name": "Home"}, 200, "Home/50000"},
+		{"clear", c, map[string]any{"target": 0}, 200, "Home/0"},
+	}
+	for _, step := range steps {
+		if st := step.by.json("PATCH", path, step.body, nil, &out); st != step.status {
+			t.Fatalf("%s: status %d want %d (%+v)", step.name, st, step.status, out)
+		}
+		var plan map[string]any
+		c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+		cat := plan["groups"].([]any)[0].(map[string]any)["categories"].([]any)[0].(map[string]any)
+		if got := fmt.Sprintf("%v/%v", cat["name"], cat["target"]); got != step.want {
+			t.Fatalf("%s: plan has %s, want %s", step.name, got, step.want)
+		}
+		if rta := rtaOf(plan, "BOB"); rta != 0 || cat["assigned"] != 0.0 {
+			t.Fatalf("%s moved money: ready to assign %d, assigned %v", step.name, rta, cat["assigned"])
+		}
+	}
+}
+
 func TestChangePassword(t *testing.T) {
 	ts := setup(t)
 	c := loginAdmin(t, ts)

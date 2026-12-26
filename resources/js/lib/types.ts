@@ -27,6 +27,7 @@ export type Category = {
 	name: string;
 	currency: Currency;
 	hidden: boolean;
+	target: number;
 	assigned: number;
 	activity: number;
 	available: number;

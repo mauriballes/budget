@@ -24,6 +24,7 @@ type Category struct {
 	Name      string `json:"name"`
 	Currency  string `json:"currency"`
 	Hidden    bool   `json:"hidden"`
+	Target    int64  `json:"target"`
 	Assigned  int64  `json:"assigned"`
 	Activity  int64  `json:"activity"`
 	Available int64  `json:"available"`
@@ -65,8 +66,8 @@ func CreateCategory(ctx context.Context, userID, groupID int64, name, currency s
 func GetCategory(ctx context.Context, userID, id int64) (*Category, error) {
 	var c Category
 	err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT id, group_id, name, currency, hidden FROM categories WHERE id = ? AND user_id = ?`, id, userID,
-	).Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden)
+		`SELECT id, group_id, name, currency, hidden, target FROM categories WHERE id = ? AND user_id = ?`, id, userID,
+	).Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden, &c.Target)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -77,7 +78,7 @@ func GetCategory(ctx context.Context, userID, id int64) (*Category, error) {
 }
 
 func ListCategories(ctx context.Context, userID int64) ([]Category, error) {
-	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, group_id, name, currency, hidden FROM categories WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, group_id, name, currency, hidden, target FROM categories WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +86,7 @@ func ListCategories(ctx context.Context, userID int64) ([]Category, error) {
 	var out []Category
 	for rows.Next() {
 		var c Category
-		if err := rows.Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden); err != nil {
+		if err := rows.Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden, &c.Target); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -158,10 +159,13 @@ func RenameGroup(ctx context.Context, userID, groupID int64, name string) (*Grou
 	return &Group{ID: groupID, Name: name, Categories: []Category{}}, nil
 }
 
-func UpdateCategory(ctx context.Context, userID, categoryID, groupID int64, name string) (*Category, error) {
+func UpdateCategory(ctx context.Context, userID, categoryID, groupID int64, name string, target int64) (*Category, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, fmt.Errorf("name is required")
+	}
+	if target < 0 {
+		return nil, fmt.Errorf("target can't be negative")
 	}
 	c, err := GetCategory(ctx, userID, categoryID)
 	if err != nil {
@@ -175,11 +179,11 @@ func UpdateCategory(ctx context.Context, userID, categoryID, groupID int64, name
 		return nil, err
 	}
 	if _, err := db.From(ctx).ExecContext(ctx,
-		`UPDATE categories SET name = ?, group_id = ? WHERE id = ? AND user_id = ?`, name, groupID, categoryID, userID,
+		`UPDATE categories SET name = ?, group_id = ?, target = ? WHERE id = ? AND user_id = ?`, name, groupID, target, categoryID, userID,
 	); err != nil {
 		return nil, err
 	}
-	c.Name, c.GroupID = name, groupID
+	c.Name, c.GroupID, c.Target = name, groupID, target
 	return c, nil
 }
 

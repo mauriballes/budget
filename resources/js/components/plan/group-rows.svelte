@@ -8,6 +8,7 @@
 	import { cn } from '#lib/utils.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import AssignCell from './assign-cell.svelte';
+	import TargetLine from './target-line.svelte';
 
 	let { group, previous }: { group: Group; previous: string } = $props();
 
@@ -57,6 +58,7 @@
 						{carried > 0 ? 'Carried' : 'Overspent'} from {previous} and earlier: {formatMoney(carried)}
 					</div>
 				{/if}
+				{#if c.target && !c.hidden}<TargetLine category={c} />{/if}
 			</Table.Cell>
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.assigned)}</Table.Cell>
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.activity)}</Table.Cell>

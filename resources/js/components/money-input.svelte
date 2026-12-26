@@ -10,12 +10,15 @@
 		class: className = ''
 	}: { value?: number | null; id: string; placeholder?: string; required?: boolean; class?: string } = $props();
 
+	let ref = $state<HTMLInputElement | null>(null);
 	let typed = $state('');
 	const text = $derived(parseMoney(typed) === value ? typed : value == null ? '' : toInput(value));
 	const invalid = $derived(text.trim() !== '' && parseMoney(text) === null);
+	$effect(() => ref?.setCustomValidity(invalid ? 'Enter an amount like 40.00' : ''));
 </script>
 
 <Input
+	bind:ref
 	{id}
 	{placeholder}
 	{required}

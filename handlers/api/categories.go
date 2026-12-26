@@ -69,6 +69,7 @@ func UpdateCategory(r *web.Request) *web.Response {
 		GroupID *int64  `json:"group_id"`
 		Name    *string `json:"name"`
 		Hidden  *bool   `json:"hidden"`
+		Target  *int64  `json:"target"`
 	}](r)
 	if bad != nil {
 		return bad
@@ -80,15 +81,18 @@ func UpdateCategory(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		if body.Name != nil || body.GroupID != nil {
-			name, groupID := current.Name, current.GroupID
+		if body.Name != nil || body.GroupID != nil || body.Target != nil {
+			name, groupID, target := current.Name, current.GroupID, current.Target
 			if body.Name != nil {
 				name = *body.Name
 			}
 			if body.GroupID != nil {
 				groupID = *body.GroupID
 			}
-			if _, err := ledger.UpdateCategory(ctx, uid, id, groupID, name); err != nil {
+			if body.Target != nil {
+				target = *body.Target
+			}
+			if _, err := ledger.UpdateCategory(ctx, uid, id, groupID, name, target); err != nil {
 				return err
 			}
 		}

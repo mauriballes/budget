@@ -17,6 +17,7 @@ type CategoryChange struct {
 	GroupID int64  `json:"group_id"`
 	Name    string `json:"name"`
 	Hidden  *bool  `json:"hidden"`
+	Target  int64  `json:"target"`
 }
 
 func Store(r *web.Request) *web.Response {
@@ -52,7 +53,7 @@ func Update(r *web.Request) *web.Response {
 		}
 		return web.Back()
 	}
-	if _, err := ledger.UpdateCategory(r, uid, id, form.GroupID, form.Name); err != nil {
+	if _, err := ledger.UpdateCategory(r, uid, id, form.GroupID, form.Name, form.Target); err != nil {
 		return pages.Invalid("name", err)
 	}
 	pages.Toast(r, "Category saved")

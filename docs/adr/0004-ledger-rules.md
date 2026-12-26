@@ -27,6 +27,9 @@ The product spec and `AGENTS.md` hold the core rules (minor units, no currency m
 
 - A category's currency is fixed for good. Renaming or moving it to another group keeps its money and transactions in that currency.
 - Hiding only changes what is shown and offered; the category's money and history stay. A hidden category still shows on the plan while it holds money or is overspent, and only then is it offered as a cover source.
+- A monthly target is a fixed amount to assign every month (2026-12-26). What is missing is the target minus what was assigned that month; money carried over does not count toward it. `0` means no target. A target never moves money: the user presses Assign on the plan.
+- A target is one value per category, not one per month, so changing it also changes what past months show as missing.
+- The plan's overspent total adds up every category with a negative available in the selected month, one total per currency. Money left in other categories does not reduce it, and hidden categories count.
 
 ## Confirm
 

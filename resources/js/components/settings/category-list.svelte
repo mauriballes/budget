@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { router, useForm } from '@inertiajs/svelte';
 	import FormError from '#components/form-error.svelte';
+	import MoneyInput from '#components/money-input.svelte';
+	import { formatMoney } from '#lib/money.js';
 	import { toastErrors } from '#lib/notify.js';
 	import type { Category, Group } from '#lib/types.js';
 	import FieldSelect from '#components/field-select.svelte';
@@ -14,6 +16,7 @@
 	let editing = $state<{ kind: 'group' | 'category'; id: number } | null>(null);
 	let name = $state('');
 	let groupId = $state('');
+	let target = $state<number | null>(null);
 
 	function editGroup(g: Group) {
 		editing = { kind: 'group', id: g.id };
@@ -23,6 +26,7 @@
 		editing = { kind: 'category', id: c.id };
 		name = c.name;
 		groupId = String(c.group_id);
+		target = c.target || null;
 	}
 	const isEditing = (kind: 'group' | 'category', id: number) => editing?.kind === kind && editing.id === id;
 
@@ -31,7 +35,7 @@
 		if (!editing) return;
 		const { kind, id } = editing;
 		form
-			.transform(() => (kind === 'group' ? { name } : { name, group_id: Number(groupId) }))
+			.transform(() => (kind === 'group' ? { name } : { name, group_id: Number(groupId), target: target ?? 0 }))
 			.patch(kind === 'group' ? `/category-groups/${id}` : `/categories/${id}`, {
 				preserveScroll: true,
 				onSuccess: () => (editing = null)
@@ -73,7 +77,7 @@
 					{#each g.categories as c (c.id)}
 						<li>
 							{#if isEditing('category', c.id)}
-								<form class="grid gap-2 p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end" onsubmit={save}>
+								<form class="grid gap-2 p-3 sm:grid-cols-[1fr_1fr_8rem_auto] sm:items-end" onsubmit={save}>
 									<div class="grid gap-1">
 										<Label for="edit-category-{c.id}">Category name</Label>
 										<Input id="edit-category-{c.id}" bind:value={name} required />
@@ -86,14 +90,21 @@
 											items={groups.map((x) => ({ value: String(x.id), label: x.name }))}
 										/>
 									</div>
-									<div class="flex gap-2">{@render actions()}</div>
-									<p class="text-muted-foreground text-xs sm:col-span-4">Currency stays {c.currency}.</p>
+									<div class="grid gap-1">
+										<Label for="edit-category-target-{c.id}">Monthly target</Label>
+										<MoneyInput id="edit-category-target-{c.id}" bind:value={target} placeholder="None" />
+									</div>
+									<div class="flex flex-wrap gap-2">{@render actions()}</div>
+									<p class="text-muted-foreground text-xs sm:col-span-4">Currency stays {c.currency}. Leave the target empty for none.</p>
 								</form>
 							{:else}
 								<div class="flex items-center justify-between gap-2 py-1.5 pr-3 pl-6 text-sm">
 									<span class={c.hidden ? 'text-muted-foreground' : ''}>
 										{c.name} <Badge variant="outline" class="ml-1">{c.currency}</Badge>
 										{#if c.hidden}<Badge variant="secondary" class="ml-1">Hidden</Badge>{/if}
+										{#if c.target}
+											<span class="text-muted-foreground ml-1 text-xs tabular-nums">{formatMoney(c.target)} a month</span>
+										{/if}
 									</span>
 									<div class="flex gap-1">
 										<Button size="sm" variant="ghost" aria-label="{c.hidden ? 'Unhide' : 'Hide'} {c.name}" onclick={() => toggleHidden(c)}>
