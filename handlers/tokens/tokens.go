@@ -9,7 +9,8 @@ import (
 )
 
 type NewToken struct {
-	Name string `json:"name"`
+	Name       string `json:"name"`
+	Permission string `json:"permission"`
 }
 
 func Store(r *web.Request) *web.Response {
@@ -20,7 +21,7 @@ func Store(r *web.Request) *web.Response {
 	if form.Name == "" {
 		form.Name = "agent"
 	}
-	plain, _, err := auth.CreateToken(r, pages.UserID(r), form.Name)
+	plain, _, err := auth.CreateToken(r, pages.UserID(r), form.Name, form.Permission)
 	if err != nil {
 		return pages.Invalid("name", err)
 	}

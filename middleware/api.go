@@ -12,11 +12,11 @@ import (
 	"app/models"
 )
 
-type APIUser struct{}
+type APIUser struct{ TokenPermission string }
 
-func (APIUser) Handle(r *web.Request, next web.Next) *web.Response {
+func (m APIUser) Handle(r *web.Request, next web.Next) *web.Response {
 	if r.BearerToken() != "" {
-		return AgentToken{}.Handle(r, next)
+		return AgentToken{Permission: m.TokenPermission}.Handle(r, next)
 	}
 	if models.CurrentUser(r) == nil {
 		return api.Error(http.StatusUnauthorized, "unauthorized")
@@ -24,26 +24,38 @@ func (APIUser) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
-type AgentToken struct{}
+type AgentToken struct{ Permission string }
 
-func (AgentToken) Handle(r *web.Request, next web.Next) *web.Response {
+func (m AgentToken) Handle(r *web.Request, next web.Next) *web.Response {
 	token := r.BearerToken()
 	if token == "" {
 		return api.Error(http.StatusUnauthorized, "unauthorized")
 	}
-	user, err := tokenOwner(r, token)
+	user, permission, err := tokenOwner(r, token)
 	if err != nil {
 		return api.Fail(err)
+	}
+	if m.Permission != "" && permission != m.Permission {
+		return api.Error(http.StatusForbidden, "this needs a token with the "+m.Permission+" permission")
 	}
 	return auth.Via(func(*web.Request) (*models.User, error) { return user, nil }).Handle(r, next)
 }
 
-func tokenOwner(r *web.Request, token string) (*models.User, error) {
-	owner, err := authstore.UserForToken(r, token)
+func tokenOwner(r *web.Request, token string) (*models.User, string, error) {
+	owner, permission, err := authstore.UserForToken(r, token)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return &models.User{ID: owner.ID, Email: owner.Email, Password: owner.PasswordHash, Status: owner.Status, IsAdmin: owner.IsAdmin, CreatedAt: owner.CreatedAt}, nil
+	return &models.User{ID: owner.ID, Email: owner.Email, Password: owner.PasswordHash, Status: owner.Status, IsAdmin: owner.IsAdmin, CreatedAt: owner.CreatedAt}, permission, nil
+}
+
+type SessionOnly struct{}
+
+func (SessionOnly) Handle(r *web.Request, next web.Next) *web.Response {
+	if r.BearerToken() != "" {
+		return api.Error(http.StatusForbidden, "agent tokens can't do this; sign in instead")
+	}
+	return next(r)
 }
 
 type Admin struct{}

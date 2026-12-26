@@ -964,7 +964,7 @@ func TestSuggestCategory(t *testing.T) {
 	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Groceries", "currency": "USD"}, nil, &grocUSD)
 	c.json("POST", "/v1/categories", map[string]any{"group_id": g["id"], "name": "Old", "currency": "BOB"}, nil, &old)
 	c.json("PATCH", "/v1/categories/"+itoa(int64(old["id"].(float64))), map[string]any{"hidden": true}, nil, &out)
-	c.json("POST", "/v1/tokens", map[string]string{"name": "g"}, nil, &tok)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "g", "permission": "full"}, nil, &tok)
 
 	other := newClient(t, ts.URL)
 	var u, og, theirs map[string]any
@@ -1261,4 +1261,103 @@ func laPazTZ() *time.Location {
 		return time.FixedZone("America/La_Paz", -4*3600)
 	}
 	return loc
+}
+
+func TestAgentEditsAndDeletesATransaction(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	id := func(m map[string]any) int64 { return int64(m["id"].(float64)) }
+	var main, wallet, dollars, group, food, fun, tok, spend, income, u map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Main", "type": "checking", "currency": "BOB", "starting_balance": 100000, "date": "2026-11-01"}, nil, &main)
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Wallet", "type": "cash", "currency": "BOB", "starting_balance": 20000, "date": "2026-11-01"}, nil, &wallet)
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Dollars", "type": "savings", "currency": "USD", "starting_balance": 5000, "date": "2026-11-01"}, nil, &dollars)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Everyday"}, nil, &group)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Food", "currency": "BOB"}, nil, &food)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Fun", "currency": "BOB"}, nil, &fun)
+	c.json("POST", "/v1/tokens", map[string]string{"name": "operator", "permission": "full"}, nil, &tok)
+	bearer := map[string]string{"Authorization": "Bearer " + tok["token"].(string)}
+	c.json("POST", "/v1/transactions", map[string]any{"account_id": main["id"], "category_id": food["id"], "amount": -4000, "date": "2026-11-05", "payee": "Lunch", "memo": "team"}, bearer, &spend)
+	c.json("POST", "/v1/transactions", map[string]any{"account_id": main["id"], "category_id": fun["id"], "amount": 700, "date": "2026-11-06", "payee": "Refund"}, bearer, &income)
+	path := "/v1/transactions/" + itoa(id(spend))
+
+	check := func(step string, mainWant, walletWant, foodWant, funWant int64) {
+		t.Helper()
+		var accts []map[string]any
+		c.json("GET", "/v1/accounts", nil, nil, &accts)
+		for _, a := range accts {
+			want := map[any]int64{"Main": mainWant, "Wallet": walletWant, "Dollars": 5000}[a["name"]]
+			if got := int64(a["balance"].(float64)); got != want {
+				t.Errorf("%s: %s balance %d, want %d", step, a["name"], got, want)
+			}
+		}
+		var plan map[string]any
+		c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
+		if f, g := catAvail(plan, "Food"), catAvail(plan, "Fun"); f != foodWant || g != funWant {
+			t.Errorf("%s: Food %d Fun %d, want %d and %d", step, f, g, foodWant, funWant)
+		}
+	}
+	check("before", 96700, 20000, -4000, 700)
+
+	var out map[string]any
+	if st := c.json("PATCH", path, map[string]any{"amount": -4500}, bearer, &out); st != 200 {
+		t.Fatalf("edit amount %d %+v", st, out)
+	}
+	if out["amount"] != float64(-4500) || out["payee"] != "Lunch" || out["memo"] != "team" || out["date"] != "2026-11-05" || out["category_id"] != food["id"] || out["account_id"] != main["id"] || out["kind"] != "outflow" || out["currency"] != "BOB" {
+		t.Fatalf("editing the amount changed other fields: %+v", out)
+	}
+	check("amount", 96200, 20000, -4500, 700)
+
+	if st := c.json("PATCH", path, map[string]any{"account_id": wallet["id"], "category_id": fun["id"], "memo": "", "id": 999, "currency": "USD"}, bearer, &out); st != 200 || out["id"] != spend["id"] || out["currency"] != "BOB" || out["memo"] != "" {
+		t.Fatalf("move %d %+v", st, out)
+	}
+	check("move", 100700, 15500, 0, -3800)
+
+	var cleared map[string]any
+	if st := c.json("PATCH", "/v1/transactions/"+itoa(id(income)), map[string]any{"category_id": nil}, bearer, &cleared); st != 200 || cleared["category_id"] != nil {
+		t.Fatalf("clear an inflow's category %d %+v", st, cleared)
+	}
+	check("clear category", 100700, 15500, 0, -4500)
+
+	for name, body := range map[string]map[string]any{
+		"USD account":              {"account_id": dollars["id"]},
+		"outflow without category": {"category_id": nil},
+		"bad date":                 {"date": "05/11/2026"},
+		"fractional amount":        {"amount": 1.5},
+	} {
+		if st := c.json("PATCH", path, body, bearer, &out); st != 400 {
+			t.Errorf("%s: %d, want 400", name, st)
+		}
+	}
+
+	other := newClient(t, ts.URL)
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "o@example.com", "password": "password1"}, nil, &u)
+	c.json("POST", "/v1/admin/users/"+itoa(id(u))+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "o@example.com", "password": "password1"}, nil, &u)
+	if st := other.json("PATCH", path, map[string]any{"amount": -1}, nil, nil); st != 404 {
+		t.Errorf("another user's edit: %d, want 404", st)
+	}
+	if st := other.json("DELETE", path, nil, nil, nil); st != 404 {
+		t.Errorf("another user's delete: %d, want 404", st)
+	}
+	check("rejected edits", 100700, 15500, 0, -4500)
+
+	c.json("POST", "/v1/transfers", map[string]any{"from_account_id": main["id"], "to_account_id": wallet["id"], "amount": 1000, "date": "2026-11-08"}, bearer, nil)
+	var rows []map[string]any
+	c.json("GET", "/v1/accounts/"+itoa(id(main))+"/transactions", nil, bearer, &rows)
+	transfer := "/v1/transactions/" + itoa(id(rows[len(rows)-1]))
+	if st := c.json("PATCH", transfer, map[string]any{"amount": -1}, bearer, nil); st != 400 {
+		t.Errorf("edit a transfer: %d, want 400", st)
+	}
+	if st := c.json("DELETE", transfer, nil, bearer, nil); st != 400 {
+		t.Errorf("delete a transfer: %d, want 400", st)
+	}
+	check("transfer", 99700, 16500, 0, -4500)
+
+	if st := c.json("DELETE", path, nil, bearer, nil); st != 204 {
+		t.Fatalf("delete %d", st)
+	}
+	check("delete", 99700, 21000, 0, 0)
+	if st := c.json("DELETE", path, nil, bearer, nil); st != 404 {
+		t.Errorf("delete twice: %d, want 404", st)
+	}
 }

@@ -26,7 +26,8 @@
 		<Card.Header>
 			<Card.Title>Agent tokens</Card.Title>
 			<Card.Description>
-				Agents send notes with <code>POST /v1/notes</code> and <code>Authorization: Bearer &lt;token&gt;</code>.
+				Notes only saves drafts and reads balances through MCP. Full access can also change your accounts, transactions,
+				and budget through <code>/v1</code>. No token can manage tokens, users, or your password.
 			</Card.Description>
 		</Card.Header>
 		<Card.Content><TokenManager {tokens} /></Card.Content>

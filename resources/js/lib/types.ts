@@ -74,4 +74,4 @@ export type ConfirmResult = {
 	account_name: string;
 };
 
-export type Token = { id: number; name: string; prefix: string; created_at: string };
+export type Token = { id: number; name: string; prefix: string; permission: 'notes' | 'full'; created_at: string };

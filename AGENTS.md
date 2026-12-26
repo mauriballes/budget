@@ -56,8 +56,8 @@ These come from the product spec. Breaking one is a bug even if tests pass.
 - **Money is `int64` minor units plus a currency.** Never floats, in Go or JSON. `4000` with `BOB` means 40.00 Bs.
 - **BOB and USD never mix.** Categories have a currency. Assign, cover, and transfers are same-currency only. Ready to Assign is computed per currency. There is no FX in the app.
 - **Every ledger and auth query is scoped by `user_id`.** Functions take `ctx`, then `userID`. Another user's id must behave like a missing row.
-- **Nothing posts without a user confirm.** Notes create drafts. Jev only suggests and never writes the ledger.
-- **The notes door needs an agent token.** `POST /v1/notes` and `/mcp` accept only a bearer token, never the session cookie. Other `/v1` routes accept either; a request with a bearer token is that token's user or a 401, never the cookie's. Cookie writes need the XSRF token.
+- **Nothing posts without a user confirm.** Notes create drafts. Jev only suggests and never writes the ledger. MCP tools never write it either; only a `full` token can, through `/v1`, and its agent must ask the user first.
+- **The notes door needs an agent token.** `POST /v1/notes` and `/mcp` accept only a bearer token, never the session cookie. Other `/v1` routes accept either; a request with a bearer token is that token's user or a 401, never the cookie's. A `notes` token gets a 403 on the ledger routes, and every token gets one on tokens, users, and password. Cookie writes need the XSRF token.
 - Months are `YYYY-MM` in `America/La_Paz`.
 - Migrations in `database/migrations` are append-only. Never edit a shipped one.
 - **No code comments** (`docs/adr/0001-no-code-comments.md`). Say what code does with names and tests, record why in `docs/adr/`, and file an issue instead of explaining a shortcut. `npm run lint:comments` fails on new comments.

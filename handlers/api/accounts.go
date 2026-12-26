@@ -1,9 +1,12 @@
 package api
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"app/internal/ledger"
@@ -78,30 +81,67 @@ func Reconcile(r *web.Request) *web.Response {
 	return JSON(http.StatusOK, a)
 }
 
+type transactionFields struct {
+	AccountID  int64  `json:"account_id"`
+	CategoryID *int64 `json:"category_id"`
+	Amount     int64  `json:"amount"`
+	Date       string `json:"date"`
+	Payee      string `json:"payee"`
+	Memo       string `json:"memo"`
+}
+
+func (f transactionFields) transaction(id int64) ledger.Transaction {
+	return ledger.Transaction{
+		ID:         id,
+		AccountID:  f.AccountID,
+		CategoryID: f.CategoryID,
+		Amount:     f.Amount,
+		Date:       f.Date,
+		Payee:      f.Payee,
+		Memo:       f.Memo,
+	}
+}
+
 func CreateTransaction(r *web.Request) *web.Response {
-	body, bad := Bind[struct {
-		AccountID  int64  `json:"account_id"`
-		CategoryID *int64 `json:"category_id"`
-		Amount     int64  `json:"amount"`
-		Date       string `json:"date"`
-		Payee      string `json:"payee"`
-		Memo       string `json:"memo"`
-	}](r)
+	body, bad := Bind[transactionFields](r)
 	if bad != nil {
 		return bad
 	}
-	t, err := ledger.AddTransaction(r, userID(r), ledger.Transaction{
-		AccountID:  body.AccountID,
-		CategoryID: body.CategoryID,
-		Amount:     body.Amount,
-		Date:       body.Date,
-		Payee:      body.Payee,
-		Memo:       body.Memo,
-	})
+	t, err := ledger.AddTransaction(r, userID(r), body.transaction(0))
 	if err != nil {
 		return Fail(err)
 	}
 	return JSON(http.StatusCreated, t)
+}
+
+func UpdateTransaction(r *web.Request) *web.Response {
+	sent, bad := Bind[json.RawMessage](r)
+	if bad != nil {
+		return bad
+	}
+	uid, id := userID(r), pathID(r)
+	t, err := db.TransactionValue(r, func(ctx context.Context) (*ledger.Transaction, error) {
+		current, err := ledger.GetTransaction(ctx, uid, id)
+		if err != nil {
+			return nil, err
+		}
+		fields := transactionFields{current.AccountID, current.CategoryID, current.Amount, current.Date, current.Payee, current.Memo}
+		if err := json.Unmarshal(sent, &fields); err != nil {
+			return nil, err
+		}
+		return ledger.UpdateTransaction(ctx, uid, fields.transaction(id))
+	})
+	if err != nil {
+		return Fail(err)
+	}
+	return JSON(http.StatusOK, t)
+}
+
+func DeleteTransaction(r *web.Request) *web.Response {
+	if err := ledger.DeleteTransaction(r, userID(r), pathID(r)); err != nil {
+		return Fail(err)
+	}
+	return web.NoContent()
 }
 
 func CreateTransfer(r *web.Request) *web.Response {

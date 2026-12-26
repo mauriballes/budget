@@ -34,9 +34,18 @@ Content-Type: application/json
 
 Create a token in Settings after sign-in. Confirm drafts in Inbox.
 
+A token has one of two permissions:
+
+- `notes` (the default, and every token created before permissions existed): `POST /v1/notes`, `/mcp`, and `GET /v1/me`.
+- `full`: also the ledger under `/v1`, such as `GET /v1/plan`, `POST /v1/transactions`, `PATCH` and `DELETE /v1/transactions/{id}`, `POST /v1/assign`, and `POST /v1/drafts/{id}/confirm`. These write straight to the ledger, so the agent must ask you first.
+
+No token can manage tokens, users, or your password. A request the token is not allowed to make gets a `403`. To change a token's permission, create a new one and revoke the old one.
+
+`PATCH /v1/transactions/{id}` changes only the fields you send. Transfers, reconciliations, and transactions in closed accounts can't be edited or deleted.
+
 The note may have no amount ("desayuno con queso y una coca"): Jev still picks a category and you type the amount on confirm. The `201` response is the draft plus `category` (null when Jev had no answer): its `available` this month, `available_after` this spend, `empty`, `ready_to_assign` in its currency, and a `notice` sentence an agent can repeat to you, such as "Draft saved under Comida, but it has no money this month (0.00 BOB). You can assign from Ready to Assign (1169.10 BOB) when you confirm."
 
-MCP clients (Puck) use `POST /mcp` with the same bearer token: stateless Streamable HTTP, tools `add_note` (same as the notes door), `list_categories` (`empty_only`, `currency`), and `ready_to_assign`. Agents can save drafts and read balances, never post or move money. In Amp, add it as a remote MCP server with bearer auth.
+MCP clients (Puck) use `POST /mcp` with the same bearer token: stateless Streamable HTTP, tools `add_note` (same as the notes door), `list_categories` (`empty_only`, `currency`), and `ready_to_assign`. Through MCP, agents can save drafts and read balances, never post or move money, whatever the token's permission. In Amp, add it as a remote MCP server with bearer auth.
 
 ## Danma
 

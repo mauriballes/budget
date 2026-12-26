@@ -25,6 +25,11 @@ var (
 	ErrInvalidLogin = errors.New("invalid email or password")
 )
 
+const (
+	PermissionNotes = "notes"
+	PermissionFull  = "full"
+)
+
 type User struct {
 	ID           int64
 	Email        string
@@ -161,7 +166,10 @@ func SetPassword(ctx context.Context, userID int64, password string) error {
 	return nil
 }
 
-func CreateToken(ctx context.Context, userID int64, name string) (plaintext string, prefix string, err error) {
+func CreateToken(ctx context.Context, userID int64, name, permission string) (plaintext string, prefix string, err error) {
+	if permission != PermissionNotes && permission != PermissionFull {
+		return "", "", fmt.Errorf("permission must be notes or full")
+	}
 	secret, err := randomHex(24)
 	if err != nil {
 		return "", "", err
@@ -172,35 +180,35 @@ func CreateToken(ctx context.Context, userID int64, name string) (plaintext stri
 	prefix = plaintext[:11]
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, err = db.From(ctx).ExecContext(ctx,
-		`INSERT INTO agent_tokens (user_id, name, token_hash, prefix, created_at) VALUES (?, ?, ?, ?, ?)`,
-		userID, name, hash, prefix, now,
+		`INSERT INTO agent_tokens (user_id, name, token_hash, prefix, permission, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		userID, name, hash, prefix, permission, now,
 	)
 	return plaintext, prefix, err
 }
 
-func UserForToken(ctx context.Context, plaintext string) (*User, error) {
+func UserForToken(ctx context.Context, plaintext string) (user *User, permission string, err error) {
 	sum := sha256.Sum256([]byte(plaintext))
 	hash := hex.EncodeToString(sum[:])
 	var userID int64
-	err := db.From(ctx).QueryRowContext(ctx, `SELECT user_id FROM agent_tokens WHERE token_hash = ?`, hash).Scan(&userID)
+	err = db.From(ctx).QueryRowContext(ctx, `SELECT user_id, permission FROM agent_tokens WHERE token_hash = ?`, hash).Scan(&userID, &permission)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrUnauthorized
+			return nil, "", ErrUnauthorized
 		}
-		return nil, err
+		return nil, "", err
 	}
 	u, err := ByID(ctx, userID)
 	if err != nil {
-		return nil, ErrUnauthorized
+		return nil, "", ErrUnauthorized
 	}
 	if u.Status != "active" {
-		return nil, ErrUnauthorized
+		return nil, "", ErrUnauthorized
 	}
-	return u, nil
+	return u, permission, nil
 }
 
 func ListTokens(ctx context.Context, userID int64) ([]Token, error) {
-	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, name, prefix, created_at FROM agent_tokens WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, name, prefix, permission, created_at FROM agent_tokens WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +216,7 @@ func ListTokens(ctx context.Context, userID int64) ([]Token, error) {
 	var out []Token
 	for rows.Next() {
 		var t Token
-		if err := rows.Scan(&t.ID, &t.Name, &t.Prefix, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Prefix, &t.Permission, &t.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -229,10 +237,11 @@ func DeleteToken(ctx context.Context, userID, id int64) error {
 }
 
 type Token struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	Prefix    string `json:"prefix"`
-	CreatedAt string `json:"created_at"`
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Prefix     string `json:"prefix"`
+	Permission string `json:"permission"`
+	CreatedAt  string `json:"created_at"`
 }
 
 func randomHex(n int) (string, error) {

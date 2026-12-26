@@ -10,7 +10,8 @@ import (
 
 func CreateToken(r *web.Request) *web.Response {
 	body, bad := Bind[struct {
-		Name string `json:"name"`
+		Name       string `json:"name"`
+		Permission string `json:"permission"`
 	}](r)
 	if bad != nil {
 		return bad
@@ -18,11 +19,14 @@ func CreateToken(r *web.Request) *web.Response {
 	if body.Name == "" {
 		body.Name = "agent"
 	}
-	plain, prefix, err := auth.CreateToken(r, userID(r), body.Name)
+	if body.Permission == "" {
+		body.Permission = auth.PermissionNotes
+	}
+	plain, prefix, err := auth.CreateToken(r, userID(r), body.Name, body.Permission)
 	if err != nil {
 		return Fail(err)
 	}
-	return JSON(http.StatusCreated, map[string]string{"token": plain, "prefix": prefix, "name": body.Name})
+	return JSON(http.StatusCreated, map[string]string{"token": plain, "prefix": prefix, "name": body.Name, "permission": body.Permission})
 }
 
 func ListTokens(r *web.Request) *web.Response {

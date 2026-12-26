@@ -64,9 +64,6 @@ func Me(r *web.Request) *web.Response {
 }
 
 func ChangePassword(r *web.Request) *web.Response {
-	if r.BearerToken() != "" {
-		return Fail(auth.ErrForbidden)
-	}
 	body, bad := Bind[struct {
 		CurrentPassword string `json:"current_password"`
 		NewPassword     string `json:"new_password"`

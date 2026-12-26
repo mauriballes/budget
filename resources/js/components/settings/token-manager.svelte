@@ -1,16 +1,23 @@
 <script lang="ts">
 	import { page, router, useForm } from '@inertiajs/svelte';
+	import FieldSelect from '#components/field-select.svelte';
 	import FormError from '#components/form-error.svelte';
 	import { toastErrors } from '#lib/notify.js';
 	import { toast } from 'svelte-sonner';
 	import type { Token } from '#lib/types.js';
+	import { Badge } from '#components/ui/badge/index.js';
 	import { Button } from '#components/ui/button/index.js';
 	import { Input } from '#components/ui/input/index.js';
 	import { Label } from '#components/ui/label/index.js';
 
 	let { tokens }: { tokens: Token[] } = $props();
 	const form = useForm({});
+	const PERMISSIONS = [
+		{ value: 'notes', label: 'Notes only' },
+		{ value: 'full', label: 'Full access' }
+	];
 	let name = $state('agent');
+	let permission = $state('notes');
 	let hidden = $state<string | null>(null);
 	const flashed = $derived((page.flash as { token?: string }).token ?? '');
 	const created = $derived(flashed && flashed !== hidden ? flashed : '');
@@ -28,7 +35,7 @@
 
 	function create(e: SubmitEvent) {
 		e.preventDefault();
-		form.transform(() => ({ name })).post('/tokens', { preserveScroll: true, onSuccess: () => (copied = false) });
+		form.transform(() => ({ name, permission })).post('/tokens', { preserveScroll: true, onSuccess: () => (copied = false) });
 	}
 
 	function remove(t: Token) {
@@ -41,6 +48,10 @@
 		<div class="grid min-w-48 flex-1 gap-2">
 			<Label for="token-name">Token name</Label>
 			<Input id="token-name" bind:value={name} />
+		</div>
+		<div class="grid w-36 gap-2">
+			<Label for="token-permission">Permission</Label>
+			<FieldSelect id="token-permission" bind:value={permission} items={PERMISSIONS} />
 		</div>
 		<Button type="submit" disabled={form.processing}>New token</Button>
 		<FormError errors={form.errors} class="w-full" />
@@ -60,7 +71,13 @@
 	<ul class="divide-y rounded-md border" aria-label="Agent tokens">
 		{#each tokens as t (t.id)}
 			<li class="flex items-center justify-between gap-2 p-3 text-sm">
-				<span><span class="font-medium">{t.name}</span> <code class="text-muted-foreground">{t.prefix}…</code></span>
+				<span class="flex flex-wrap items-center gap-2">
+					<span class="font-medium">{t.name}</span>
+					<code class="text-muted-foreground">{t.prefix}…</code>
+					<Badge variant={t.permission === 'full' ? 'default' : 'secondary'}>
+						{PERMISSIONS.find((p) => p.value === t.permission)?.label}
+					</Badge>
+				</span>
 				<Button variant="ghost" size="sm" aria-label="Revoke {t.name}" onclick={() => remove(t)}>Revoke</Button>
 			</li>
 		{:else}

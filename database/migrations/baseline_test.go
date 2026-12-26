@@ -84,6 +84,9 @@ func TestALegacyDatabaseIsAdoptedWithItsRowsUntouched(t *testing.T) {
 	if _, err := legacy.Exec(`INSERT INTO accounts (user_id, name, type, currency, created_at) VALUES (1, 'Wallet', 'cash', 'BOB', '2026-11-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := legacy.Exec(`INSERT INTO agent_tokens (user_id, name, token_hash, prefix, created_at) VALUES (1, 'puck', 'th', 'bgt_1234567', '2026-11-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
 	legacy.Close()
 
 	if err := migrate(t, dir); err != nil {
@@ -98,6 +101,9 @@ func TestALegacyDatabaseIsAdoptedWithItsRowsUntouched(t *testing.T) {
 	}
 	if n := count(t, conn, `SELECT COUNT(*) FROM accounts`); n != 1 {
 		t.Fatal("legacy account changed")
+	}
+	if n := count(t, conn, `SELECT COUNT(*) FROM agent_tokens WHERE token_hash = 'th' AND permission = 'notes'`); n != 1 {
+		t.Fatal("a token from before permissions is not limited to notes")
 	}
 	if n := count(t, conn, `SELECT COUNT(*) FROM migrations WHERE migration = '2026_12_02_000000_adopt_budget_schema'`); n != 1 {
 		t.Fatal("adoption not recorded exactly once")

@@ -29,6 +29,7 @@ import (
 	"app/handlers/transactions"
 	"app/handlers/transfers"
 	"app/handlers/users"
+	authstore "app/internal/auth"
 	"app/middleware"
 )
 
@@ -40,14 +41,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(middleware.APIUser{}).Group(func(route *routing.Router) {
 			route.Get("/me", api.Me)
-			route.Post("/me/password", api.ChangePassword)
+		})
 
+		route.Middleware(middleware.APIUser{TokenPermission: authstore.PermissionFull}).Group(func(route *routing.Router) {
 			route.Get("/accounts", api.ListAccounts)
 			route.Post("/accounts", api.CreateAccount)
 			route.Patch("/accounts/{id}", api.UpdateAccount)
 			route.Get("/accounts/{id}/transactions", api.ListTransactions)
 			route.Post("/accounts/{id}/reconcile", api.Reconcile)
 			route.Post("/transactions", api.CreateTransaction)
+			route.Patch("/transactions/{id}", api.UpdateTransaction)
+			route.Delete("/transactions/{id}", api.DeleteTransaction)
 			route.Post("/transfers", api.CreateTransfer)
 
 			route.Get("/categories", api.ListCategories)
@@ -59,14 +63,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/cover", api.Cover)
 			route.Get("/plan", api.Plan)
 
-			route.Post("/tokens", api.CreateToken)
-			route.Get("/tokens", api.ListTokens)
-			route.Delete("/tokens/{id}", api.DeleteToken)
-
 			route.Post("/suggest", api.SuggestCategory)
 			route.Get("/drafts", api.ListDrafts)
 			route.Post("/drafts/{id}/confirm", api.ConfirmDraft)
 			route.Delete("/drafts/{id}", api.DeleteDraft)
+		})
+
+		route.Middleware(middleware.APIUser{}, middleware.SessionOnly{}).Group(func(route *routing.Router) {
+			route.Post("/me/password", api.ChangePassword)
+
+			route.Post("/tokens", api.CreateToken)
+			route.Get("/tokens", api.ListTokens)
+			route.Delete("/tokens/{id}", api.DeleteToken)
 
 			route.Middleware(middleware.Admin{}).Group(func(route *routing.Router) {
 				route.Get("/admin/users", api.ListUsers)

@@ -75,29 +75,37 @@ func AddTransaction(ctx context.Context, userID int64, t Transaction) (*Transact
 	return &t, nil
 }
 
-func editableTransaction(ctx context.Context, userID, id int64) (currency string, err error) {
-	var accountID int64
-	var kind string
-	err = db.From(ctx).QueryRowContext(ctx,
-		`SELECT account_id, currency, kind FROM transactions WHERE id = ? AND user_id = ?`, id, userID,
-	).Scan(&accountID, &currency, &kind)
+func GetTransaction(ctx context.Context, userID, id int64) (*Transaction, error) {
+	var t Transaction
+	err := db.From(ctx).QueryRowContext(ctx,
+		`SELECT id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id
+		 FROM transactions WHERE id = ? AND user_id = ?`, id, userID,
+	).Scan(&t.ID, &t.AccountID, &t.CategoryID, &t.Amount, &t.Currency, &t.Date, &t.Payee, &t.Memo, &t.Kind, &t.TransferID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
+		return nil, ErrNotFound
 	}
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func editableTransaction(ctx context.Context, userID, id int64) (currency string, err error) {
+	t, err := GetTransaction(ctx, userID, id)
 	if err != nil {
 		return "", err
 	}
-	if kind != "inflow" && kind != "outflow" {
+	if t.Kind != "inflow" && t.Kind != "outflow" {
 		return "", fmt.Errorf("transfers and reconciliations can't be changed")
 	}
-	acct, err := GetAccount(ctx, userID, accountID)
+	acct, err := GetAccount(ctx, userID, t.AccountID)
 	if err != nil {
 		return "", err
 	}
 	if acct.Closed {
 		return "", fmt.Errorf("reopen the account to change its transactions")
 	}
-	return currency, nil
+	return t.Currency, nil
 }
 
 func DeleteTransaction(ctx context.Context, userID, id int64) error {
