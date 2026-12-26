@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 
 	"app/internal/auth"
 	"app/internal/ledger"
@@ -74,6 +75,43 @@ func TestPagesShowOnlyTheSignedInUsersData(t *testing.T) {
 	client.ActingAs(bob).Get(fmt.Sprintf("/inbox/%d", draft.ID)).AssertStatus(404)
 	client.ActingAs(bob).Get("/inbox").AssertOK().AssertInertia("Inbox/Index").AssertProp("drafts", []any{}).AssertProp("inboxCount", 0)
 	client.ActingAs(bob).Get("/admin").AssertStatus(403)
+}
+
+func TestPlanActivityListsOneCategorysMonth(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	alice, bob := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com")
+	wallet, _ := ledger.CreateAccount(ctx, alice.ID, "Wallet", "cash", "BOB", 100000, "2026-11-01")
+	bank, _ := ledger.CreateAccount(ctx, alice.ID, "Bank", "checking", "BOB", 100000, "2026-11-01")
+	group, _ := ledger.CreateGroup(ctx, alice.ID, "Everyday")
+	food, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Food", "BOB")
+	fun, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Fun", "BOB")
+	for _, spend := range []ledger.Transaction{
+		{AccountID: wallet.ID, CategoryID: &food.ID, Amount: -100, Date: "2026-10-31", Payee: "October"},
+		{AccountID: wallet.ID, CategoryID: &food.ID, Amount: -200, Date: "2026-11-01", Payee: "First day"},
+		{AccountID: bank.ID, CategoryID: &food.ID, Amount: -300, Date: "2026-11-30", Payee: "Last day"},
+		{AccountID: wallet.ID, CategoryID: &food.ID, Amount: -400, Date: "2026-12-01", Payee: "December"},
+		{AccountID: wallet.ID, CategoryID: &fun.ID, Amount: -500, Date: "2026-11-15", Payee: "Cinema"},
+	} {
+		if _, err := ledger.AddTransaction(ctx, alice.ID, spend); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reload := func(user *models.User) *webtest.Response {
+		return client.ActingAs(user).
+			WithHeader("X-Inertia-Partial-Component", "Plan").
+			WithHeader("X-Inertia-Partial-Data", "activity").
+			Get(fmt.Sprintf("/?month=2026-11&activity=%d", food.ID)).
+			AssertOK()
+	}
+
+	reload(alice).
+		AssertProp("activity.category_id", food.ID).
+		AssertProp("activity.transactions.0.payee", "Last day").
+		AssertProp("activity.transactions.0.account_id", bank.ID).
+		AssertProp("activity.transactions.1.payee", "First day").
+		AssertPropMissing("activity.transactions.2")
+	reload(bob).AssertProp("activity.transactions", []any{})
 }
 
 func TestACrossCurrencyCoverIsRejectedOnTheForm(t *testing.T) {

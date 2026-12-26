@@ -10,7 +10,7 @@
 	import AssignCell from './assign-cell.svelte';
 	import TargetLine from './target-line.svelte';
 
-	let { group, previous }: { group: Group; previous: string } = $props();
+	let { group, previous, onreview }: { group: Group; previous: string; onreview: (c: Category) => void } = $props();
 
 	const shown = (c: Category) => !c.hidden || c.available !== 0 || planView.showHidden;
 	const categories = $derived(group.categories.filter(shown));
@@ -22,6 +22,17 @@
 		return [...sums].map(([currency, amount]) => ({ currency, amount }));
 	});
 </script>
+
+{#snippet activityButton(c: Category, label: string)}
+	<button
+		type="button"
+		class="hover:text-primary cursor-pointer underline decoration-dotted underline-offset-4"
+		aria-label="Activity in {c.name}: {formatMoney(c.activity)}"
+		onclick={() => onreview(c)}
+	>
+		{label}{formatMoney(c.activity)}
+	</button>
+{/snippet}
 
 <Table.Row class="bg-muted/50 hover:bg-muted/50">
 	<Table.Cell colspan={5} class="p-0">
@@ -50,7 +61,7 @@
 				{c.name} <span class="text-muted-foreground text-xs">{c.currency}</span>
 				{#if c.hidden}<Badge variant="secondary" class="ml-1">Hidden</Badge>{/if}
 				<div class="text-muted-foreground text-xs tabular-nums sm:hidden">
-					Assigned {formatMoney(c.assigned)} · Activity {formatMoney(c.activity)}
+					Assigned {formatMoney(c.assigned)} · {@render activityButton(c, 'Activity ')}
 				</div>
 				{@const carried = c.available - c.assigned - c.activity}
 				{#if carried !== 0}
@@ -61,7 +72,7 @@
 				{#if c.target && !c.hidden}<TargetLine category={c} />{/if}
 			</Table.Cell>
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.assigned)}</Table.Cell>
-			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.activity)}</Table.Cell>
+			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{@render activityButton(c, '')}</Table.Cell>
 			<Table.Cell class="text-right" data-label="available">
 				<AvailableBadge amount={c.available} />
 			</Table.Cell>

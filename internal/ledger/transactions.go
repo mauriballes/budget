@@ -152,10 +152,20 @@ func ListTransactions(ctx context.Context, userID, accountID int64) ([]Transacti
 	if _, err := GetAccount(ctx, userID, accountID); err != nil {
 		return nil, err
 	}
+	return queryTransactions(ctx, `WHERE user_id = ? AND account_id = ? ORDER BY date, id`, userID, accountID)
+}
+
+func CategoryActivity(ctx context.Context, userID, categoryID int64, month string) ([]Transaction, error) {
+	return queryTransactions(ctx,
+		`WHERE user_id = ? AND category_id = ? AND date >= ? AND date <= ? ORDER BY date DESC, id DESC`,
+		userID, categoryID, month+"-01", monthEnd(month),
+	)
+}
+
+func queryTransactions(ctx context.Context, clauses string, args ...any) ([]Transaction, error) {
 	rows, err := db.From(ctx).QueryContext(ctx,
-		`SELECT id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id
-		 FROM transactions WHERE user_id = ? AND account_id = ? ORDER BY date, id`,
-		userID, accountID,
+		`SELECT id, account_id, category_id, amount, currency, date, payee, memo, kind, transfer_id FROM transactions `+clauses,
+		args...,
 	)
 	if err != nil {
 		return nil, err

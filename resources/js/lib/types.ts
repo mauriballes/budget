@@ -52,6 +52,8 @@ export type Transaction = {
 	transfer_id?: number;
 };
 
+export type Activity = { category_id: number; transactions: Transaction[] };
+
 export type Draft = {
 	id: number;
 	raw_text: string;

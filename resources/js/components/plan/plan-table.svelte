@@ -1,14 +1,25 @@
 <script lang="ts">
+	import { router } from '@inertiajs/svelte';
 	import { Label } from '#components/ui/label/index.js';
 	import { Switch } from '#components/ui/switch/index.js';
 	import * as Table from '#components/ui/table/index.js';
 	import { monthLabel, shiftMonth } from '#lib/money.js';
 	import { planView } from '#lib/plan-view.svelte.js';
 	import { shared } from '#lib/shared.svelte.js';
-	import type { Group } from '#lib/types.js';
+	import type { Activity, Category, Group } from '#lib/types.js';
+	import ActivityDialog from './activity-dialog.svelte';
 	import GroupRows from './group-rows.svelte';
 
-	let { groups }: { groups: Group[] } = $props();
+	let { groups, activity }: { groups: Group[]; activity?: Activity } = $props();
+
+	let reviewing = $state<Category | null>(null);
+	let reviewOpen = $state(false);
+
+	function review(c: Category) {
+		reviewing = c;
+		reviewOpen = true;
+		router.reload({ only: ['activity'], data: { activity: c.id }, preserveUrl: true });
+	}
 
 	const previous = $derived(monthLabel(shiftMonth(shared.month, -1)).split(' ')[0]);
 	const anyHidden = $derived(groups.some((g) => g.categories.some((c) => c.hidden)));
@@ -38,8 +49,16 @@
 		</Table.Header>
 		<Table.Body>
 			{#each groups as group (group.id)}
-				<GroupRows {group} {previous} />
+				<GroupRows {group} {previous} onreview={review} />
 			{/each}
 		</Table.Body>
 	</Table.Root>
 </div>
+
+{#if reviewing}
+	<ActivityDialog
+		bind:open={reviewOpen}
+		category={reviewing}
+		transactions={activity?.category_id === reviewing.id ? activity.transactions : undefined}
+	/>
+{/if}
