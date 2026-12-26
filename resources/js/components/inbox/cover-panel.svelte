@@ -1,15 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import Check from '@lucide/svelte/icons/check';
-	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 	import { useForm } from '@inertiajs/svelte';
 	import FormError from '#components/form-error.svelte';
 	import type { Category } from '#lib/types.js';
 	import MoneyInput from '#components/money-input.svelte';
+	import MoneyPlacePicker, { moneyPlaces, RTA } from '#components/money-place-picker.svelte';
 	import { Button } from '#components/ui/button/index.js';
-	import * as Command from '#components/ui/command/index.js';
 	import { Label } from '#components/ui/label/index.js';
-	import * as Popover from '#components/ui/popover/index.js';
 	import { formatMoney } from '#lib/money.js';
 	import { cn } from '#lib/utils.js';
 
@@ -33,17 +30,9 @@
 		ondone: () => void;
 	} = $props();
 
-	const RTA = 'rta';
-	type Source = { key: string; name: string; available: number };
-	const sorted: Source[] = $derived([
-		{ key: RTA, name: 'Ready to Assign', available: readyToAssign },
-		...[...candidates]
-			.sort((a, b) => b.available - a.available)
-			.map((c) => ({ key: String(c.id), name: c.name, available: c.available }))
-	]);
+	const sorted = $derived(moneyPlaces(readyToAssign, [...candidates].sort((a, b) => b.available - a.available)));
 	let fromId = $state<string | null>(null);
 	let amount = $state<number | null>(untrack(() => overspent));
-	let open = $state(false);
 	const form = useForm({});
 	const from = $derived(sorted.find((c) => c.key === fromId));
 	const fmt = (n: number) => formatMoney(n, currency);
@@ -76,35 +65,7 @@
 		<form class="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end" onsubmit={submit}>
 			<div class="grid gap-2">
 				<Label for="cover-from">Cover from</Label>
-				<Popover.Root bind:open>
-					<Popover.Trigger>
-						{#snippet child({ props })}
-							<Button {...props} id="cover-from" variant="outline" role="combobox" aria-expanded={open} class="justify-between bg-background">
-								{from ? `${from.name} · ${formatMoney(from.available, currency)}` : 'Choose a category'}
-								<ChevronsUpDown class="opacity-50" />
-							</Button>
-						{/snippet}
-					</Popover.Trigger>
-					<Popover.Content class="w-(--bits-popover-anchor-width) p-0">
-						<Command.Root>
-							<Command.Input placeholder="Search categories…" />
-							<Command.List>
-								<Command.Empty>No category found.</Command.Empty>
-								<Command.Group>
-									{#each sorted as c (c.key)}
-										<Command.Item value={c.key} keywords={[c.name]} onSelect={() => ((fromId = c.key), (open = false))}>
-											<Check class={cn(fromId !== c.key && 'text-transparent')} />
-											<span class="flex-1">{c.name}</span>
-											<span class={cn('tabular-nums', c.available < amount! && 'text-destructive')}>
-												{formatMoney(c.available, currency)}
-											</span>
-										</Command.Item>
-									{/each}
-								</Command.Group>
-							</Command.List>
-						</Command.Root>
-					</Popover.Content>
-				</Popover.Root>
+				<MoneyPlacePicker id="cover-from" bind:value={fromId} places={sorted} {currency} redBelow={amount ?? 0} />
 			</div>
 			<div class="grid gap-2">
 				<Label for="cover-amount">Amount</Label>

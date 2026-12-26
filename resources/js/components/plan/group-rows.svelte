@@ -10,7 +10,12 @@
 	import AssignCell from './assign-cell.svelte';
 	import TargetLine from './target-line.svelte';
 
-	let { group, previous, onreview }: { group: Group; previous: string; onreview: (c: Category) => void } = $props();
+	let {
+		group,
+		previous,
+		onreview,
+		onmove
+	}: { group: Group; previous: string; onreview: (c: Category) => void; onmove: (c: Category) => void } = $props();
 
 	const shown = (c: Category) => !c.hidden || c.available !== 0 || planView.showHidden;
 	const categories = $derived(group.categories.filter(shown));
@@ -74,7 +79,14 @@
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.assigned)}</Table.Cell>
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{@render activityButton(c, '')}</Table.Cell>
 			<Table.Cell class="text-right" data-label="available">
-				<AvailableBadge amount={c.available} />
+				<button
+					type="button"
+					class="hover:ring-ring cursor-pointer rounded-full hover:ring-2"
+					aria-label="{c.available > 0 ? 'Move money from' : 'Add money to'} {c.name}: {formatMoney(c.available)} available"
+					onclick={() => onmove(c)}
+				>
+					<AvailableBadge amount={c.available} />
+				</button>
 			</Table.Cell>
 			<Table.Cell><AssignCell category={c} /></Table.Cell>
 		</Table.Row>

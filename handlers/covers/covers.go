@@ -27,6 +27,10 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	pages.Toast(r, "Covered %s from %s", pages.Money(form.Amount, from.Currency), from.Name)
+	to, err := ledger.GetCategory(r, uid, form.ToCategoryID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	pages.Toast(r, "Moved %s from %s to %s", pages.Money(form.Amount, from.Currency), from.Name, to.Name)
 	return web.Back()
 }

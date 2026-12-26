@@ -9,6 +9,7 @@
 	import type { Activity, Category, Group } from '#lib/types.js';
 	import ActivityDialog from './activity-dialog.svelte';
 	import GroupRows from './group-rows.svelte';
+	import MoveDialog from './move-dialog.svelte';
 
 	let { groups, activity }: { groups: Group[]; activity?: Activity } = $props();
 
@@ -19,6 +20,14 @@
 		reviewing = c;
 		reviewOpen = true;
 		router.reload({ only: ['activity'], data: { activity: c.id }, preserveUrl: true });
+	}
+
+	let moving = $state<Category | null>(null);
+	let moveOpen = $state(false);
+
+	function move(c: Category) {
+		moving = c;
+		moveOpen = true;
 	}
 
 	const previous = $derived(monthLabel(shiftMonth(shared.month, -1)).split(' ')[0]);
@@ -49,7 +58,7 @@
 		</Table.Header>
 		<Table.Body>
 			{#each groups as group (group.id)}
-				<GroupRows {group} {previous} onreview={review} />
+				<GroupRows {group} {previous} onreview={review} onmove={move} />
 			{/each}
 		</Table.Body>
 	</Table.Root>
@@ -61,4 +70,8 @@
 		category={reviewing}
 		transactions={activity?.category_id === reviewing.id ? activity.transactions : undefined}
 	/>
+{/if}
+
+{#if moving}
+	<MoveDialog bind:open={moveOpen} category={moving} categories={groups.flatMap((g) => g.categories)} />
 {/if}

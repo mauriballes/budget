@@ -27,9 +27,12 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if form.Message == "cover" {
+	switch {
+	case form.Message == "cover":
 		pages.Toast(r, "Covered %s from Ready to Assign", pages.Money(form.Amount, c.Currency))
-	} else {
+	case form.Amount < 0:
+		pages.Toast(r, "Moved %s from %s to Ready to Assign", pages.Money(-form.Amount, c.Currency), c.Name)
+	default:
 		pages.Toast(r, "Saved: %s added to %s", pages.Money(form.Amount, c.Currency), c.Name)
 	}
 	return web.Back()
