@@ -6,6 +6,7 @@
 	import { toastErrors } from '#lib/notify.js';
 	import type { Category, Group } from '#lib/types.js';
 	import FieldSelect from '#components/field-select.svelte';
+	import SimilarCategoryWarning from './similar-category-warning.svelte';
 	import { Badge } from '#components/ui/badge/index.js';
 	import { Button } from '#components/ui/button/index.js';
 	import { Input } from '#components/ui/input/index.js';
@@ -94,6 +95,9 @@
 										<Label for="edit-category-target-{c.id}">Monthly target</Label>
 										<MoneyInput id="edit-category-target-{c.id}" bind:value={target} placeholder="None" />
 									</div>
+									{#if name.trim() !== c.name}
+										<SimilarCategoryWarning {groups} {name} currency={c.currency} exceptId={c.id} class="sm:order-last sm:col-span-4" />
+									{/if}
 									<div class="flex flex-wrap gap-2">{@render actions()}</div>
 									<p class="text-muted-foreground text-xs sm:col-span-4">Currency stays {c.currency}. Leave the target empty for none.</p>
 								</form>

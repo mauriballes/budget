@@ -3,6 +3,7 @@
 	import FormError from '#components/form-error.svelte';
 	import { CURRENCIES, type Group } from '#lib/types.js';
 	import FieldSelect from '#components/field-select.svelte';
+	import SimilarCategoryWarning from './similar-category-warning.svelte';
 	import { Button } from '#components/ui/button/index.js';
 	import { Input } from '#components/ui/input/index.js';
 	import { Label } from '#components/ui/label/index.js';
@@ -67,6 +68,7 @@
 			<Label for="category-currency">Currency</Label>
 			<FieldSelect id="category-currency" bind:value={currency} items={CURRENCIES.map((c) => ({ value: c, label: c }))} />
 		</div>
+		<SimilarCategoryWarning {groups} name={categoryName} {currency} class="sm:order-last sm:col-span-4" />
 		<Button type="submit" disabled={!groupId}>Add category</Button>
 		<FormError errors={categoryForm.errors} class="sm:col-span-4" />
 	</form>
