@@ -4,12 +4,12 @@ Status: approved by Mauricio on 2026-12-29.
 
 ## Why
 
-"Target met" says the money was set aside, not that the bill was paid. A due day should make a missed payment visible on the plan. Mauricio asked for due days and handed over the choice of approach; designing for missed payments is the author's call.
+Mauricio's duty is to have the money available by the due day. He may spend it later, so a due day is about setting money aside in time, not about recording a payment.
 
 ## Goals
 
 - A category with a monthly target can have a due day from 1 to 31.
-- The plan lists payments that are past due or due within 7 days and have no spending yet.
+- The plan lists payments that are past due or due within 7 days and still need money.
 - The 23 due days saved from YNAB on 2026-12-04 are filled in after the deploy.
 
 ## Non-goals
@@ -19,29 +19,28 @@ Status: approved by Mauricio on 2026-12-29.
 ## Anti-goals
 
 - A due day never moves money or posts anything.
-- The app never says "paid", because it only knows about recorded spending.
+- The app never says "paid", because a due day only tracks assigned money.
 
 ## Approaches
 
-1. **Show the date only.** Smallest, but a funded and forgotten payment still looks fine.
-2. **Infer it from spending (picked by the author).** No extra taps. In December 2026, 18 of the 23 categories had spending, and the other 5 were all past their day.
-3. **A "mark as paid" button.** Exact, but it needs a stored state per month and one more tap per bill, for something the transaction already says.
+1. **Show the date only.** Smallest, but nothing stands out when money is missing.
+2. **Infer it from spending.** Built first and rejected by Mauricio after using it: four fully funded categories showed as past due.
+3. **A "mark as paid" button.** Exact, but it needs a stored state per month and one more tap per bill, for something the assignment already says.
+4. **Use the assigned money (picked by Mauricio).** The due day is met when the month's target is.
 
 ## Behavior
 
-- A due date is handled when the category's activity in that month is below zero. Any amount counts, because bills vary.
+- A due date is met when the amount assigned in that month reaches the target. Spending does not matter, and money carried over does not count, the same as for the target itself.
 - In a shorter month, a day past the end means the last day.
 - "Today" and months use America/La_Paz.
-- The list at the top of the plan depends on today, not on the month being viewed. It covers the current month's past-due dates and everything through today + 7 days, including next month. It leaves out hidden categories, sorts by date, and disappears when empty.
-- A category row shows "Due Dec 9". When the date has passed with no spending, it shows "Was due Dec 20, nothing spent yet".
+- The list at the top of the plan depends on today, not on the month being viewed. It covers the current month's past-due dates and everything through today + 7 days, including next month. It leaves out hidden categories, sorts by date, shows the amount still missing, and disappears when empty.
+- A category row shows "Due Dec 9". When the date has passed and money is missing, it shows "Was due Dec 20, still needs money".
 - Clearing the target clears the due day.
 
 ## Known limits
 
-- A past-due payment leaves the list when its month ends. Its row in that month still shows it.
-- A payment recorded in the following month counts for the following month.
-- Spending waiting in the Inbox does not count until it is confirmed.
-- One small purchase in a category such as Mascotas counts as handled.
+- A past-due target leaves the list when its month ends. Its row in that month still shows it.
+- A funded payment that was never made does not stand out.
 
 ## What changes
 
@@ -50,9 +49,9 @@ Status: approved by Mauricio on 2026-12-29.
 - `/v1` categories return `due_day`, and `PATCH /v1/categories/{id}` accepts it. `/v1/plan` categories also return `due_date`, the exact date in that month. Existing fields do not change.
 - The plan page receives the due list from a ledger function scoped by `user_id`.
 - Settings gets a "Due day" field next to "Monthly target".
-- ADR 0004 records the spending rule.
+- ADR 0004 records the rule.
 
 ## Tests
 
 - Feature: day validation, month-end clamping, the 7-day edge, crossing into the next month, and another user's category.
-- E2E: set a due day in Settings, see the payment on the plan, record spending, and see it leave the list.
+- E2E: set a due day in Settings, see the missing amount on the plan, assign it, and see it leave the list.

@@ -115,13 +115,13 @@ func TestPlanActivityListsOneCategorysMonth(t *testing.T) {
 	reload(bob).AssertProp("activity.transactions", []any{})
 }
 
-func TestDuePaymentsAreTheOnesWithNoSpending(t *testing.T) {
+func TestDuePaymentsAreTheOnesStillMissingMoney(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	alice, bob := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com")
 	bank, _ := ledger.CreateAccount(ctx, alice.ID, "Bank", "checking", "BOB", 100000, "2026-11-01")
 	group, _ := ledger.CreateGroup(ctx, alice.ID, "Bills")
-	bill := func(name string, dueDay int64, spends ...ledger.Transaction) *ledger.Category {
+	bill := func(name string, dueDay int64, assigned map[string]int64) *ledger.Category {
 		c, err := ledger.CreateCategory(ctx, alice.ID, group.ID, name, "BOB")
 		if err != nil {
 			t.Fatal(err)
@@ -129,24 +129,27 @@ func TestDuePaymentsAreTheOnesWithNoSpending(t *testing.T) {
 		if _, err := ledger.UpdateCategory(ctx, alice.ID, c.ID, group.ID, name, 5000, dueDay); err != nil {
 			t.Fatal(err)
 		}
-		for _, spend := range spends {
-			spend.AccountID, spend.CategoryID = bank.ID, &c.ID
-			if _, err := ledger.AddTransaction(ctx, alice.ID, spend); err != nil {
+		for month, amount := range assigned {
+			if err := ledger.Assign(ctx, alice.ID, c.ID, month, amount); err != nil {
 				t.Fatal(err)
 			}
 		}
 		return c
 	}
-	bill("Loan", 20)
-	bill("Paid", 20, ledger.Transaction{Amount: -4900, Date: "2026-12-19"})
-	bill("Paid last month", 28, ledger.Transaction{Amount: -5000, Date: "2026-11-30"})
-	bill("Refund only", 21, ledger.Transaction{Amount: 100, Date: "2026-12-02"})
-	bill("Month end", 31)
-	bill("Pets", 1, ledger.Transaction{Amount: -100, Date: "2026-12-05"})
-	bill("Seventh day", 5, ledger.Transaction{Amount: -100, Date: "2026-12-05"})
-	bill("Eighth day", 6, ledger.Transaction{Amount: -100, Date: "2026-12-06"})
-	bill("No due day", 0)
-	hidden := bill("Hidden", 20)
+	loan := bill("Loan", 20, nil)
+	if _, err := ledger.AddTransaction(ctx, alice.ID, ledger.Transaction{AccountID: bank.ID, CategoryID: &loan.ID, Amount: -5000, Date: "2026-12-19"}); err != nil {
+		t.Fatal(err)
+	}
+	bill("Funded", 20, map[string]int64{"2026-12": 5000})
+	bill("Partly", 21, map[string]int64{"2026-12": 4999})
+	bill("Funded last month", 28, map[string]int64{"2026-11": 5000})
+	bill("Month end", 31, nil)
+	bill("Pets", 1, map[string]int64{"2026-12": 5000})
+	bill("Ahead", 2, map[string]int64{"2026-12": 5000, "2027-01": 5000})
+	bill("Seventh day", 5, map[string]int64{"2026-12": 5000})
+	bill("Eighth day", 6, map[string]int64{"2026-12": 5000})
+	bill("No due day", 0, nil)
+	hidden := bill("Hidden", 20, nil)
 	if err := ledger.SetCategoryHidden(ctx, alice.ID, hidden.ID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -157,8 +160,8 @@ func TestDuePaymentsAreTheOnesWithNoSpending(t *testing.T) {
 		today time.Time
 		want  string
 	}{
-		{alice.ID, lateOnThe29thInLaPaz, "[2026-12-20 Loan 2026-12-21 Refund only 2026-12-28 Paid last month 2026-12-31 Month end 2027-01-01 Pets 2027-01-05 Seventh day]"},
-		{alice.ID, time.Date(2027, 2, 21, 12, 0, 0, 0, time.UTC), "[2027-02-01 Pets 2027-02-05 Seventh day 2027-02-06 Eighth day 2027-02-20 Loan 2027-02-20 Paid 2027-02-21 Refund only 2027-02-28 Paid last month 2027-02-28 Month end]"},
+		{alice.ID, lateOnThe29thInLaPaz, "[2026-12-20 Loan 5000 2026-12-21 Partly 1 2026-12-28 Funded last month 5000 2026-12-31 Month end 5000 2027-01-01 Pets 5000 2027-01-05 Seventh day 5000]"},
+		{alice.ID, time.Date(2027, 2, 21, 12, 0, 0, 0, time.UTC), "[2027-02-01 Pets 5000 2027-02-02 Ahead 5000 2027-02-05 Seventh day 5000 2027-02-06 Eighth day 5000 2027-02-20 Loan 5000 2027-02-20 Funded 5000 2027-02-21 Partly 5000 2027-02-28 Funded last month 5000 2027-02-28 Month end 5000]"},
 		{bob.ID, lateOnThe29thInLaPaz, "[]"},
 	} {
 		due, err := ledger.DuePayments(ctx, tc.user, tc.today)
@@ -167,7 +170,7 @@ func TestDuePaymentsAreTheOnesWithNoSpending(t *testing.T) {
 		}
 		got := []string{}
 		for _, p := range due {
-			got = append(got, p.Date+" "+p.Name)
+			got = append(got, fmt.Sprintf("%s %s %d", p.Date, p.Name, p.Missing))
 		}
 		if fmt.Sprint(got) != tc.want {
 			t.Errorf("on %s user %d has due\n%v, want\n%s", tc.today, tc.user, got, tc.want)

@@ -37,7 +37,7 @@ export type Category = {
 
 export type Group = { id: number; name: string; categories: Category[] };
 
-export type DuePayment = { category_id: number; name: string; currency: Currency; target: number; date: string };
+export type DuePayment = { category_id: number; name: string; currency: Currency; missing: number; date: string };
 
 export type Balance = { currency: Currency; amount: number };
 

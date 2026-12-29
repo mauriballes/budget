@@ -13,7 +13,7 @@ type DuePayment struct {
 	CategoryID int64  `json:"category_id"`
 	Name       string `json:"name"`
 	Currency   string `json:"currency"`
-	Target     int64  `json:"target"`
+	Missing    int64  `json:"missing"`
 	Date       string `json:"date"`
 }
 
@@ -38,14 +38,14 @@ func DuePayments(ctx context.Context, userID int64, today time.Time) ([]DuePayme
 			if date > horizon.Format("2006-01-02") {
 				continue
 			}
-			activity, err := activityInMonth(ctx, userID, c.ID, month)
+			assigned, err := assignedInMonth(ctx, userID, c.ID, month)
 			if err != nil {
 				return nil, err
 			}
-			if activity < 0 {
+			if assigned >= c.Target {
 				continue
 			}
-			due = append(due, DuePayment{CategoryID: c.ID, Name: c.Name, Currency: c.Currency, Target: c.Target, Date: date})
+			due = append(due, DuePayment{CategoryID: c.ID, Name: c.Name, Currency: c.Currency, Missing: c.Target - assigned, Date: date})
 		}
 	}
 	sort.SliceStable(due, func(i, j int) bool { return due[i].Date < due[j].Date })

@@ -10,7 +10,7 @@
 	let { category }: { category: Category } = $props();
 	const form = useForm({});
 	const missing = $derived(category.target - category.assigned);
-	const pastDue = $derived(!!category.due_date && category.due_date < today() && category.activity >= 0);
+	const pastDue = $derived(!!category.due_date && category.due_date < today() && missing > 0);
 
 	function assignMissing() {
 		form
@@ -21,7 +21,7 @@
 
 {#if category.due_date}
 	<div class={cn('text-xs', pastDue ? 'text-destructive' : 'text-muted-foreground')}>
-		{pastDue ? `Was due ${dayLabel(category.due_date)}, nothing spent yet` : `Due ${dayLabel(category.due_date)}`}
+		{pastDue ? `Was due ${dayLabel(category.due_date)}, still needs money` : `Due ${dayLabel(category.due_date)}`}
 	</div>
 {/if}
 <div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
