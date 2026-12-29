@@ -1,0 +1,60 @@
+package ledger
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"time"
+)
+
+const dueSoonDays = 7
+
+type DuePayment struct {
+	CategoryID int64  `json:"category_id"`
+	Name       string `json:"name"`
+	Currency   string `json:"currency"`
+	Target     int64  `json:"target"`
+	Date       string `json:"date"`
+}
+
+func DuePayments(ctx context.Context, userID int64, today time.Time) ([]DuePayment, error) {
+	today = today.In(laPaz())
+	horizon := today.AddDate(0, 0, dueSoonDays)
+	months := []string{today.Format("2006-01")}
+	if next := horizon.Format("2006-01"); next != months[0] {
+		months = append(months, next)
+	}
+	categories, err := ListCategories(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	due := []DuePayment{}
+	for _, c := range categories {
+		if c.Hidden || c.DueDay == 0 {
+			continue
+		}
+		for _, month := range months {
+			date := dueDate(month, c.DueDay)
+			if date > horizon.Format("2006-01-02") {
+				continue
+			}
+			activity, err := activityInMonth(ctx, userID, c.ID, month)
+			if err != nil {
+				return nil, err
+			}
+			if activity < 0 {
+				continue
+			}
+			due = append(due, DuePayment{CategoryID: c.ID, Name: c.Name, Currency: c.Currency, Target: c.Target, Date: date})
+		}
+	}
+	sort.SliceStable(due, func(i, j int) bool { return due[i].Date < due[j].Date })
+	return due, nil
+}
+
+func dueDate(month string, day int64) string {
+	if day == 0 {
+		return ""
+	}
+	return min(fmt.Sprintf("%s-%02d", month, day), monthEnd(month))
+}

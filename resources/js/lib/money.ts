@@ -52,3 +52,7 @@ export function monthLabel(ym: string): string {
 	const [y, m] = ym.split('-').map(Number);
 	return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
+
+export function dayLabel(date: string): string {
+	return new Date(`${date}T00:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}

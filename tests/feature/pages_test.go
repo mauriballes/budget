@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
@@ -112,6 +113,67 @@ func TestPlanActivityListsOneCategorysMonth(t *testing.T) {
 		AssertProp("activity.transactions.1.payee", "First day").
 		AssertPropMissing("activity.transactions.2")
 	reload(bob).AssertProp("activity.transactions", []any{})
+}
+
+func TestDuePaymentsAreTheOnesWithNoSpending(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	alice, bob := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com")
+	bank, _ := ledger.CreateAccount(ctx, alice.ID, "Bank", "checking", "BOB", 100000, "2026-11-01")
+	group, _ := ledger.CreateGroup(ctx, alice.ID, "Bills")
+	bill := func(name string, dueDay int64, spends ...ledger.Transaction) *ledger.Category {
+		c, err := ledger.CreateCategory(ctx, alice.ID, group.ID, name, "BOB")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ledger.UpdateCategory(ctx, alice.ID, c.ID, group.ID, name, 5000, dueDay); err != nil {
+			t.Fatal(err)
+		}
+		for _, spend := range spends {
+			spend.AccountID, spend.CategoryID = bank.ID, &c.ID
+			if _, err := ledger.AddTransaction(ctx, alice.ID, spend); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return c
+	}
+	bill("Loan", 20)
+	bill("Paid", 20, ledger.Transaction{Amount: -4900, Date: "2026-12-19"})
+	bill("Paid last month", 28, ledger.Transaction{Amount: -5000, Date: "2026-11-30"})
+	bill("Refund only", 21, ledger.Transaction{Amount: 100, Date: "2026-12-02"})
+	bill("Month end", 31)
+	bill("Pets", 1, ledger.Transaction{Amount: -100, Date: "2026-12-05"})
+	bill("Seventh day", 5, ledger.Transaction{Amount: -100, Date: "2026-12-05"})
+	bill("Eighth day", 6, ledger.Transaction{Amount: -100, Date: "2026-12-06"})
+	bill("No due day", 0)
+	hidden := bill("Hidden", 20)
+	if err := ledger.SetCategoryHidden(ctx, alice.ID, hidden.ID, true); err != nil {
+		t.Fatal(err)
+	}
+
+	lateOnThe29thInLaPaz := time.Date(2026, 12, 30, 3, 30, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		user  int64
+		today time.Time
+		want  string
+	}{
+		{alice.ID, lateOnThe29thInLaPaz, "[2026-12-20 Loan 2026-12-21 Refund only 2026-12-28 Paid last month 2026-12-31 Month end 2027-01-01 Pets 2027-01-05 Seventh day]"},
+		{alice.ID, time.Date(2027, 2, 21, 12, 0, 0, 0, time.UTC), "[2027-02-01 Pets 2027-02-05 Seventh day 2027-02-06 Eighth day 2027-02-20 Loan 2027-02-20 Paid 2027-02-21 Refund only 2027-02-28 Paid last month 2027-02-28 Month end]"},
+		{bob.ID, lateOnThe29thInLaPaz, "[]"},
+	} {
+		due, err := ledger.DuePayments(ctx, tc.user, tc.today)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		for _, p := range due {
+			got = append(got, p.Date+" "+p.Name)
+		}
+		if fmt.Sprint(got) != tc.want {
+			t.Errorf("on %s user %d has due\n%v, want\n%s", tc.today, tc.user, got, tc.want)
+		}
+	}
+	client.ActingAs(bob).Get("/").AssertOK().AssertProp("due", []any{})
 }
 
 func TestACrossCurrencyCoverIsRejectedOnTheForm(t *testing.T) {

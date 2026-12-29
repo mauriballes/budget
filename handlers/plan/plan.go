@@ -3,6 +3,7 @@ package plan
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -24,6 +25,9 @@ func Show(r *web.Request) *web.Response {
 	}
 	return inertia.Render("Plan", inertia.Props{
 		"groups": groups,
+		"due": inertia.Lazy(func(ctx context.Context) ([]ledger.DuePayment, error) {
+			return ledger.DuePayments(ctx, uid, time.Now())
+		}),
 		"activity": inertia.Optional(func(ctx context.Context) (*Activity, error) {
 			id, err := strconv.ParseInt(r.URL.Query().Get("activity"), 10, 64)
 			if err != nil {

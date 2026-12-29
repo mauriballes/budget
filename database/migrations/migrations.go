@@ -7,4 +7,5 @@ var All = []db.Migration{
 	{Name: "2026_12_02_000001_add_web_sessions", Run: addWebSessions},
 	{Name: "2026_12_26_000000_add_token_permissions", Run: addTokenPermissions},
 	{Name: "2026_12_26_000001_add_category_targets", Run: addCategoryTargets},
+	{Name: "2026_12_29_000001_add_category_due_days", Run: addCategoryDueDays},
 }

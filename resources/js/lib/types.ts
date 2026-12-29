@@ -28,12 +28,16 @@ export type Category = {
 	currency: Currency;
 	hidden: boolean;
 	target: number;
+	due_day: number;
+	due_date?: string;
 	assigned: number;
 	activity: number;
 	available: number;
 };
 
 export type Group = { id: number; name: string; categories: Category[] };
+
+export type DuePayment = { category_id: number; name: string; currency: Currency; target: number; date: string };
 
 export type Balance = { currency: Currency; amount: number };
 

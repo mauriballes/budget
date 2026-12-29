@@ -35,6 +35,35 @@ test('a monthly target asks for the missing amount again each month', async ({ p
 	await expect(rent).toContainText('500.00 more needed of 500.00');
 });
 
+test('a payment due soon stays on the plan until spending is recorded', { tag: '@phone' }, async ({ page }) => {
+	await signInNewUser(page, 'due');
+	const { accounts, categories } = await seed(page, {
+		accounts: [{ name: 'Bank', currency: 'BOB', starting: 200000 }],
+		categories: [{ name: 'Loan', currency: 'BOB', assign: 50000 }]
+	});
+
+	await page.goto('/settings');
+	const list = page.getByRole('list', { name: 'Categories by group' });
+	await list.getByRole('button', { name: 'Edit Loan' }).click();
+	await expect(list.getByLabel('Due day')).toBeDisabled();
+	await list.getByLabel('Monthly target').fill('500');
+	await list.getByLabel('Due day').fill(String(Number(TODAY.slice(8))));
+	await list.getByRole('button', { name: 'Save' }).click();
+	await expect(list).toContainText(`500.00 a month, due day ${Number(TODAY.slice(8))}`);
+
+	await page.goto('/');
+	const due = page.getByRole('list', { name: 'Due in the next 7 days' });
+	await expect(due.getByRole('listitem')).toHaveCount(1);
+	await expect(due).toContainText('Loan');
+	await expect(due).toContainText('500.00 BOB');
+	await expect(page.getByRole('row', { name: 'Loan', exact: true })).toContainText('Target of 500.00 met');
+
+	await api(page).post('/v1/transactions', { account_id: accounts.Bank, category_id: categories.Loan, amount: -50000, date: TODAY });
+	await page.reload();
+	await expect(available(page, 'Loan')).toHaveText('0.00');
+	await expect(due).toHaveCount(0);
+});
+
 test('the plan totals overspending per currency', { tag: '@phone' }, async ({ page }) => {
 	await signInNewUser(page, 'overspent');
 	const { accounts, categories } = await seed(page, {

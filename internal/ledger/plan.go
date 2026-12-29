@@ -31,6 +31,7 @@ func MonthPlan(ctx context.Context, userID int64, month string) (*Plan, error) {
 	for gi := range groups {
 		for ci := range groups[gi].Categories {
 			c := &groups[gi].Categories[ci]
+			c.DueDate = dueDate(month, c.DueDay)
 			c.Assigned, err = assignedInMonth(ctx, userID, c.ID, month)
 			if err != nil {
 				return nil, err

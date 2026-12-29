@@ -18,6 +18,7 @@
 	let name = $state('');
 	let groupId = $state('');
 	let target = $state<number | null>(null);
+	let dueDay = $state<number | null>(null);
 
 	function editGroup(g: Group) {
 		editing = { kind: 'group', id: g.id };
@@ -28,6 +29,7 @@
 		name = c.name;
 		groupId = String(c.group_id);
 		target = c.target || null;
+		dueDay = c.due_day || null;
 	}
 	const isEditing = (kind: 'group' | 'category', id: number) => editing?.kind === kind && editing.id === id;
 
@@ -36,7 +38,7 @@
 		if (!editing) return;
 		const { kind, id } = editing;
 		form
-			.transform(() => (kind === 'group' ? { name } : { name, group_id: Number(groupId), target: target ?? 0 }))
+			.transform(() => (kind === 'group' ? { name } : { name, group_id: Number(groupId), target: target ?? 0, due_day: target ? (dueDay ?? 0) : 0 }))
 			.patch(kind === 'group' ? `/category-groups/${id}` : `/categories/${id}`, {
 				preserveScroll: true,
 				onSuccess: () => (editing = null)
@@ -78,7 +80,7 @@
 					{#each g.categories as c (c.id)}
 						<li>
 							{#if isEditing('category', c.id)}
-								<form class="grid gap-2 p-3 sm:grid-cols-[1fr_1fr_8rem_auto] sm:items-end" onsubmit={save}>
+								<form class="grid gap-2 p-3 sm:grid-cols-[1fr_1fr_8rem_5rem_auto] sm:items-end" onsubmit={save}>
 									<div class="grid gap-1">
 										<Label for="edit-category-{c.id}">Category name</Label>
 										<Input id="edit-category-{c.id}" bind:value={name} required />
@@ -95,11 +97,23 @@
 										<Label for="edit-category-target-{c.id}">Monthly target</Label>
 										<MoneyInput id="edit-category-target-{c.id}" bind:value={target} placeholder="None" />
 									</div>
+									<div class="grid gap-1">
+										<Label for="edit-category-due-{c.id}">Due day</Label>
+										<Input
+											id="edit-category-due-{c.id}"
+											type="number"
+											min="1"
+											max="31"
+											placeholder="None"
+											disabled={!target}
+											bind:value={dueDay}
+										/>
+									</div>
 									{#if name.trim() !== c.name}
-										<SimilarCategoryWarning {groups} {name} currency={c.currency} exceptId={c.id} class="sm:order-last sm:col-span-4" />
+										<SimilarCategoryWarning {groups} {name} currency={c.currency} exceptId={c.id} class="sm:order-last sm:col-span-5" />
 									{/if}
 									<div class="flex flex-wrap gap-2">{@render actions()}</div>
-									<p class="text-muted-foreground text-xs sm:col-span-4">Currency stays {c.currency}. Leave the target empty for none.</p>
+									<p class="text-muted-foreground text-xs sm:col-span-5">Currency stays {c.currency}. Leave the target or due day empty for none. In shorter months, day 31 means the last day.</p>
 								</form>
 							{:else}
 								<div class="flex items-center justify-between gap-2 py-1.5 pr-3 pl-6 text-sm">
@@ -107,7 +121,7 @@
 										{c.name} <Badge variant="outline" class="ml-1">{c.currency}</Badge>
 										{#if c.hidden}<Badge variant="secondary" class="ml-1">Hidden</Badge>{/if}
 										{#if c.target}
-											<span class="text-muted-foreground ml-1 text-xs tabular-nums">{formatMoney(c.target)} a month</span>
+											<span class="text-muted-foreground ml-1 text-xs tabular-nums">{formatMoney(c.target)} a month{c.due_day ? `, due day ${c.due_day}` : ''}</span>
 										{/if}
 									</span>
 									<div class="flex gap-1">

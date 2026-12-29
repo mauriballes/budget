@@ -853,8 +853,12 @@ func TestMonthlyTarget(t *testing.T) {
 		{"set", c, map[string]any{"target": 50000}, 200, "Rent/50000"},
 		{"negative", c, map[string]any{"target": -1}, 400, "Rent/50000"},
 		{"another user", other, map[string]any{"target": 100}, 404, "Rent/50000"},
-		{"rename keeps it", c, map[string]any{"name": "Home"}, 200, "Home/50000"},
-		{"clear", c, map[string]any{"target": 0}, 200, "Home/0"},
+		{"due day", c, map[string]any{"due_day": 31}, 200, "Rent/50000/2026-11-30"},
+		{"due day too late", c, map[string]any{"due_day": 32}, 400, "Rent/50000/2026-11-30"},
+		{"another user's due day", other, map[string]any{"due_day": 5}, 404, "Rent/50000/2026-11-30"},
+		{"rename keeps both", c, map[string]any{"name": "Home"}, 200, "Home/50000/2026-11-30"},
+		{"clearing the target clears the due day", c, map[string]any{"target": 0}, 200, "Home/0"},
+		{"due day without a target", c, map[string]any{"due_day": 5}, 400, "Home/0"},
 	}
 	for _, step := range steps {
 		if st := step.by.json("PATCH", path, step.body, nil, &out); st != step.status {
@@ -863,7 +867,11 @@ func TestMonthlyTarget(t *testing.T) {
 		var plan map[string]any
 		c.json("GET", "/v1/plan?month=2026-11", nil, nil, &plan)
 		cat := plan["groups"].([]any)[0].(map[string]any)["categories"].([]any)[0].(map[string]any)
-		if got := fmt.Sprintf("%v/%v", cat["name"], cat["target"]); got != step.want {
+		got := fmt.Sprintf("%v/%v", cat["name"], cat["target"])
+		if date, ok := cat["due_date"]; ok {
+			got += fmt.Sprintf("/%v", date)
+		}
+		if got != step.want {
 			t.Fatalf("%s: plan has %s, want %s", step.name, got, step.want)
 		}
 		if rta := rtaOf(plan, "BOB"); rta != 0 || cat["assigned"] != 0.0 {

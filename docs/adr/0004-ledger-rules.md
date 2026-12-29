@@ -29,6 +29,9 @@ The product spec and `AGENTS.md` hold the core rules (minor units, no currency m
 - Hiding only changes what is shown and offered; the category's money and history stay. A hidden category still shows on the plan while it holds money or is overspent, and only then is it offered as a cover source.
 - A monthly target is a fixed amount to assign every month (2026-12-26). What is missing is the target minus what was assigned that month; money carried over does not count toward it. `0` means no target. A target never moves money: the user presses Assign on the plan.
 - A target is one value per category, not one per month, so changing it also changes what past months show as missing.
+- A category with a monthly target can have a due day, 1 to 31 (2026-12-29). `0` means none, and clearing the target clears it. In a shorter month, a day past the end means the last day.
+- A due payment counts as handled when the category's activity in the due month is below zero, whatever the amount, because bills vary. The app never says "paid": it only knows recorded spending. A payment recorded the next month counts for that next month. A "mark as paid" button was rejected because it adds a tap per bill for what the transaction already says.
+- The plan's due list follows today, not the month being viewed: this month's past-due payments, and everything through the next 7 days even when that crosses into next month.
 - The plan's overspent total adds up every category with a negative available in the selected month, one total per currency. Money left in other categories does not reduce it, and hidden categories count.
 
 ## Confirm
