@@ -6,59 +6,93 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, danma]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: "1.27.x"
+          check-latest: true
+          cache: false
       - run: go test ./...
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: package-lock.json
       - run: npm ci && npm run check && npm run lint:comments && npm run build
-      - run: go build -o /tmp/budget .
-      - run: npx playwright install --with-deps chromium
+      - run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/image/app" .
+      - run: npx playwright install chromium
       - run: npx playwright test
         env:
-          E2E_BINARY: /tmp/budget
+          E2E_BINARY: ${{ runner.temp }}/image/app
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+      - name: Pack image layer
+        run: |
+          mkdir -p "$RUNNER_TEMP/image/srv/budget"
+          cp -r public "$RUNNER_TEMP/image/srv/budget/"
+          tar --owner=0 --group=0 --numeric-owner -C "$RUNNER_TEMP/image" -cf "$RUNNER_TEMP/layer.tar" app srv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-layer
+          path: ${{ runner.temp }}/layer.tar
+          if-no-files-found: error
+          retention-days: 7
 
   deploy:
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, danma]
     permissions:
-      contents: read
       packages: write
     env:
       APP_NAME: budget
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - uses: actions/download-artifact@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: |
-            ${{ env.IMAGE }}:${{ github.sha }}
-            ${{ env.IMAGE }}:latest
+          name: image-layer
+          path: ${{ runner.temp }}
+      - name: Install crane
+        env:
+          CRANE_VERSION: v0.22.1
+          CRANE_SHA256: 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/crane.tar.gz" "https://github.com/google/go-containerregistry/releases/download/$CRANE_VERSION/go-containerregistry_Linux_x86_64.tar.gz"
+          echo "$CRANE_SHA256  $RUNNER_TEMP/crane.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/crane.tar.gz" -C "$RUNNER_TEMP/bin" crane
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Log in to GHCR
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | crane auth login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push image
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker
+        run: |
+          crane mutate gcr.io/distroless/static-debian12:nonroot \
+            --platform linux/amd64 \
+            --append "$RUNNER_TEMP/layer.tar" \
+            --workdir /srv/budget \
+            --env PORT=8080 \
+            --env DATA_DIR=/data \
+            --env SERVER_HOST=0.0.0.0 \
+            --env APP_BASE_PATH=/srv/budget \
+            --env LOG_CHANNEL=stderr \
+            --exposed-ports 8080/tcp \
+            --user nonroot \
+            --entrypoint /app \
+            --cmd serve-migrated \
+            --tag "$IMAGE:$GITHUB_SHA"
+          crane tag "$IMAGE:$GITHUB_SHA" latest
       - name: Deploy to Danma
         uses: appleboy/ssh-action@v1.2.0
         with:
-          host: ${{ secrets.DEPLOY_HOST }}
+          host: 127.0.0.1
           username: deploy
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: /usr/local/bin/deploy-app ${{ env.APP_NAME }} ${{ env.IMAGE }}:${{ github.sha }}
