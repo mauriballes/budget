@@ -126,7 +126,7 @@ func TestDuePaymentsAreTheOnesStillMissingMoney(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := ledger.UpdateCategory(ctx, alice.ID, c.ID, group.ID, name, 5000, dueDay); err != nil {
+		if _, err := ledger.UpdateCategory(ctx, alice.ID, c.ID, ledger.CategoryEdit{GroupID: group.ID, Name: name, Target: 5000, DueDay: dueDay}); err != nil {
 			t.Fatal(err)
 		}
 		for month, amount := range assigned {

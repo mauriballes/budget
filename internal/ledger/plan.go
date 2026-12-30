@@ -44,6 +44,10 @@ func MonthPlan(ctx context.Context, userID int64, month string) (*Plan, error) {
 			if err != nil {
 				return nil, err
 			}
+			c.GoalProgress, err = goalProgress(ctx, userID, c, month)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	plan := &Plan{
@@ -144,6 +148,15 @@ func assignedInMonth(ctx context.Context, userID, categoryID int64, month string
 	return n.Int64, err
 }
 
+func assignedThrough(ctx context.Context, userID, categoryID int64, month string) (int64, error) {
+	var n int64
+	err := db.From(ctx).QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(amount), 0) FROM assignments WHERE user_id = ? AND category_id = ? AND month <= ?`,
+		userID, categoryID, month,
+	).Scan(&n)
+	return n, err
+}
+
 func activityInMonth(ctx context.Context, userID, categoryID int64, month string) (int64, error) {
 	var n sql.NullInt64
 	err := db.From(ctx).QueryRowContext(ctx,
@@ -156,20 +169,18 @@ func activityInMonth(ctx context.Context, userID, categoryID int64, month string
 
 func categoryAvailable(ctx context.Context, userID, categoryID int64, month string) (int64, error) {
 	end := monthEnd(month)
-	var assigned, activity sql.NullInt64
-	if err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM assignments WHERE user_id = ? AND category_id = ? AND month <= ?`,
-		userID, categoryID, month,
-	).Scan(&assigned); err != nil {
+	assigned, err := assignedThrough(ctx, userID, categoryID, month)
+	if err != nil {
 		return 0, err
 	}
+	var activity sql.NullInt64
 	if err := db.From(ctx).QueryRowContext(ctx,
 		`SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND category_id = ? AND date <= ?`,
 		userID, categoryID, end,
 	).Scan(&activity); err != nil {
 		return 0, err
 	}
-	return assigned.Int64 + activity.Int64, nil
+	return assigned + activity.Int64, nil
 }
 
 func CategoryAvailable(ctx context.Context, userID, categoryID int64, month string) (int64, error) {

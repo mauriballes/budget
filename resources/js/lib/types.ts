@@ -21,6 +21,8 @@ export type Account = {
 	closed: boolean;
 };
 
+export type GoalProgress = { saved: number; to_go: number; needed: number };
+
 export type Category = {
 	id: number;
 	group_id: number;
@@ -30,6 +32,9 @@ export type Category = {
 	target: number;
 	due_day: number;
 	due_date?: string;
+	goal: number;
+	goal_date: string;
+	goal_progress?: GoalProgress;
 	assigned: number;
 	activity: number;
 	available: number;

@@ -18,7 +18,7 @@
 		ondone
 	}: { category: Category; categories: Category[]; direction: 'out' | 'in'; ondone: () => void } = $props();
 
-	const needed = (c: Category) => Math.max(-c.available, c.target - c.assigned, 0);
+	const needed = (c: Category) => Math.max(-c.available, c.target - c.assigned, c.goal_progress?.needed ?? 0, 0);
 	let amount = $state<number | null>(untrack(() => (direction === 'out' ? category.available : needed(category) || null)));
 	let otherKey = $state('');
 

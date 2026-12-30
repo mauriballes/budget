@@ -14,7 +14,7 @@ Status: accepted, 2026-12-02 (recorded from code comments)
 
 - **Plan view state is per browser**, in `localStorage` (`budget.planView`), not per user on the server: which groups are folded, and whether hidden categories show. A folded group still shows its totals, one per currency.
 - **Cover panel**: Ready to Assign first, then categories with the most available. No source is preselected; the user picks one.
-- **Moving money on the plan** (2026-12-26): clicking an Available amount opens a dialog. A category with money starts on moving it out, prefilled with all of it; one without starts on bringing money in, prefilled with the overspend or what its target still needs, whichever is larger. Ready to Assign is always the first choice. Moving more than a category has is allowed, as in Cover, and the preview shows the result in red.
+- **Moving money on the plan** (2026-12-26): clicking an Available amount opens a dialog. A category with money starts on moving it out, prefilled with all of it; one without starts on bringing money in, prefilled with the overspend or what its target or goal still needs this month, whichever is larger. Ready to Assign is always the first choice. Moving more than a category has is allowed, as in Cover, and the preview shows the result in red.
 - **Account register**: newest first; within a day, the latest entered on top. The starting balance is last.
 - **Accounts page**: adding an account is rare, so the form starts open only when there are no accounts yet.
 - **Dates** are calendar dates kept as `YYYY-MM-DD` strings with no time of day, so nothing shifts across time zones.

@@ -32,6 +32,10 @@ The product spec and `AGENTS.md` hold the core rules (minor units, no currency m
 - A category with a monthly target can have a due day, 1 to 31 (2026-12-29). `0` means none, and clearing the target clears it. In a shorter month, a day past the end means the last day.
 - A due day is met when the month's target is fully assigned, whether or not the money was spent (2026-12-29). Some categories hold money to spend later, so the user's duty is to have it set aside in time. Requiring spending in the due month was tried first and rejected: it flagged fully funded categories as past due.
 - The plan's due list follows today, not the month being viewed: this month's past-due targets that still need money, and those due through the next 7 days even when that crosses into next month.
+- A category can have a savings goal instead of a monthly target: a total amount and an optional date (2026-12-30). It has one or the other, never both.
+- A goal counts the money put in, picked by Mauricio over counting the money still there, so spending on a trip or paying a debt in parts never sets it back. Money available when the goal is set counts too, and taking money back out of the category lowers it. To do this the category keeps its activity, and what that month had already been assigned, from the moment the goal was set. Changing the goal's amount or date keeps that starting point; clearing the goal drops it.
+- With a date, each month's share is what was left when the month began, divided by the months through the goal's month, rounded up to a whole boliviano or dollar. A skipped month raises the later shares and extra money lowers them. After the goal's month, everything left is needed. Without a date nothing is asked for each month.
+- Months before the goal was set do not show it. Goals do not appear in the plan's due list.
 - The plan's overspent total adds up every category with a negative available in the selected month, one total per currency. Money left in other categories does not reduce it, and hidden categories count.
 
 ## Confirm

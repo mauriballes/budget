@@ -14,11 +14,13 @@ type NewCategory struct {
 }
 
 type CategoryChange struct {
-	GroupID int64  `json:"group_id"`
-	Name    string `json:"name"`
-	Hidden  *bool  `json:"hidden"`
-	Target  int64  `json:"target"`
-	DueDay  int64  `json:"due_day"`
+	GroupID  int64  `json:"group_id"`
+	Name     string `json:"name"`
+	Hidden   *bool  `json:"hidden"`
+	Target   int64  `json:"target"`
+	DueDay   int64  `json:"due_day"`
+	Goal     int64  `json:"goal"`
+	GoalDate string `json:"goal_date"`
 }
 
 func Store(r *web.Request) *web.Response {
@@ -54,7 +56,12 @@ func Update(r *web.Request) *web.Response {
 		}
 		return web.Back()
 	}
-	if _, err := ledger.UpdateCategory(r, uid, id, form.GroupID, form.Name, form.Target, form.DueDay); err != nil {
+	edit := ledger.CategoryEdit{
+		GroupID: form.GroupID, Name: form.Name,
+		Target: form.Target, DueDay: form.DueDay,
+		Goal: form.Goal, GoalDate: form.GoalDate,
+	}
+	if _, err := ledger.UpdateCategory(r, uid, id, edit); err != nil {
 		return pages.Invalid("name", err)
 	}
 	pages.Toast(r, "Category saved")

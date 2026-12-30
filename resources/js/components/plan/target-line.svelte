@@ -1,22 +1,12 @@
 <script lang="ts">
-	import { useForm } from '@inertiajs/svelte';
-	import { Button } from '#components/ui/button/index.js';
 	import { dayLabel, formatMoney, today } from '#lib/money.js';
-	import { toastErrors } from '#lib/notify.js';
-	import { shared } from '#lib/shared.svelte.js';
 	import type { Category } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
+	import AssignMissing from './assign-missing.svelte';
 
 	let { category }: { category: Category } = $props();
-	const form = useForm({});
 	const missing = $derived(category.target - category.assigned);
 	const pastDue = $derived(!!category.due_date && category.due_date < today() && missing > 0);
-
-	function assignMissing() {
-		form
-			.transform(() => ({ category_id: category.id, month: shared.month, amount: missing }))
-			.post('/assignments', toastErrors);
-	}
 </script>
 
 {#if category.due_date}
@@ -27,16 +17,7 @@
 <div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
 	{#if missing > 0}
 		<span>{formatMoney(missing)} more needed of {formatMoney(category.target)}</span>
-		<Button
-			size="sm"
-			variant="outline"
-			class="my-1 h-7 px-2 text-xs"
-			aria-label="Assign {formatMoney(missing)} to {category.name}"
-			disabled={form.processing}
-			onclick={assignMissing}
-		>
-			Assign {formatMoney(missing)}
-		</Button>
+		<AssignMissing {category} amount={missing} />
 	{:else}
 		<span>Target of {formatMoney(category.target)} met</span>
 	{/if}

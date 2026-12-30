@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { api, available, MONTH, seed, signInNewUser, TODAY } from './helpers';
+import { api, available, choose, MONTH, seed, signInNewUser, TODAY } from './helpers';
 
 test('a monthly target asks for the missing amount again each month', async ({ page }) => {
 	await signInNewUser(page, 'target');
@@ -11,6 +11,7 @@ test('a monthly target asks for the missing amount again each month', async ({ p
 	await page.goto('/settings');
 	const list = page.getByRole('list', { name: 'Categories by group' });
 	await list.getByRole('button', { name: 'Edit Rent' }).click();
+	await choose(page, 'Target', 'Every month');
 	await list.getByLabel('Monthly target').fill('500');
 	await list.getByRole('button', { name: 'Save' }).click();
 	await expect(list).toContainText('500.00 a month');
@@ -45,6 +46,7 @@ test('a payment due soon stays on the plan until its target is assigned', { tag:
 	await page.goto('/settings');
 	const list = page.getByRole('list', { name: 'Categories by group' });
 	await list.getByRole('button', { name: 'Edit Loan' }).click();
+	await choose(page, 'Target', 'Every month');
 	await expect(list.getByLabel('Due day')).toBeDisabled();
 	await list.getByLabel('Monthly target').fill('500');
 	await list.getByLabel('Due day').fill(String(Number(TODAY.slice(8))));

@@ -6,12 +6,12 @@
 	import { today } from '#lib/money.js';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 
-	let { id, value = $bindable(today()) }: { id: string; value?: string } = $props();
+	let { id, value = $bindable(today()), emptyLabel }: { id: string; value?: string; emptyLabel?: string } = $props();
 
 	let open = $state(false);
-	const selected = $derived(parseDate(value));
+	const selected = $derived(value ? parseDate(value) : undefined);
 	const label = $derived(
-		new Date(Date.UTC(selected.year, selected.month - 1, selected.day)).toLocaleDateString('en', {
+		!selected ? emptyLabel : new Date(Date.UTC(selected.year, selected.month - 1, selected.day)).toLocaleDateString('en', {
 			weekday: 'short',
 			day: 'numeric',
 			month: 'short',
@@ -21,7 +21,7 @@
 	);
 
 	function pick(d: DateValue | undefined) {
-		value = (d ?? selected).toString();
+		if (d) value = d.toString();
 		open = false;
 	}
 </script>
@@ -41,5 +41,8 @@
 		collisionPadding={8}
 	>
 		<Calendar type="single" value={selected} onValueChange={pick} preventDeselect calendarLabel="Date picker" initialFocus />
+		{#if emptyLabel && value}
+			<Button type="button" variant="ghost" size="sm" class="mx-3 mb-3" onclick={() => ((value = ''), (open = false))}>{emptyLabel}</Button>
+		{/if}
 	</Popover.Content>
 </Popover.Root>

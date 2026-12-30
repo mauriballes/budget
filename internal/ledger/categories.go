@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"app/internal/money"
 
@@ -30,6 +31,20 @@ type Category struct {
 	Assigned  int64  `json:"assigned"`
 	Activity  int64  `json:"activity"`
 	Available int64  `json:"available"`
+
+	Goal         int64         `json:"goal"`
+	GoalDate     string        `json:"goal_date"`
+	GoalProgress *GoalProgress `json:"goal_progress,omitempty"`
+	goalStart    goalStart
+}
+
+type CategoryEdit struct {
+	GroupID  int64
+	Name     string
+	Target   int64
+	DueDay   int64
+	Goal     int64
+	GoalDate string
 }
 
 func CreateGroup(ctx context.Context, userID int64, name string) (*Group, error) {
@@ -68,8 +83,10 @@ func CreateCategory(ctx context.Context, userID, groupID int64, name, currency s
 func GetCategory(ctx context.Context, userID, id int64) (*Category, error) {
 	var c Category
 	err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT id, group_id, name, currency, hidden, target, due_day FROM categories WHERE id = ? AND user_id = ?`, id, userID,
-	).Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden, &c.Target, &c.DueDay)
+		`SELECT id, group_id, name, currency, hidden, target, due_day,
+		 goal, goal_date, goal_start, goal_activity_before, goal_assigned_before FROM categories WHERE id = ? AND user_id = ?`, id, userID,
+	).Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden, &c.Target, &c.DueDay,
+		&c.Goal, &c.GoalDate, &c.goalStart.month, &c.goalStart.activityBefore, &c.goalStart.assignedBefore)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -80,7 +97,8 @@ func GetCategory(ctx context.Context, userID, id int64) (*Category, error) {
 }
 
 func ListCategories(ctx context.Context, userID int64) ([]Category, error) {
-	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, group_id, name, currency, hidden, target, due_day FROM categories WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, group_id, name, currency, hidden, target, due_day,
+		 goal, goal_date, goal_start, goal_activity_before, goal_assigned_before FROM categories WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +106,8 @@ func ListCategories(ctx context.Context, userID int64) ([]Category, error) {
 	var out []Category
 	for rows.Next() {
 		var c Category
-		if err := rows.Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden, &c.Target, &c.DueDay); err != nil {
+		if err := rows.Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden, &c.Target, &c.DueDay,
+			&c.Goal, &c.GoalDate, &c.goalStart.month, &c.goalStart.activityBefore, &c.goalStart.assignedBefore); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -161,38 +180,54 @@ func RenameGroup(ctx context.Context, userID, groupID int64, name string) (*Grou
 	return &Group{ID: groupID, Name: name, Categories: []Category{}}, nil
 }
 
-func UpdateCategory(ctx context.Context, userID, categoryID, groupID int64, name string, target, dueDay int64) (*Category, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
+func UpdateCategory(ctx context.Context, userID, categoryID int64, edit CategoryEdit) (*Category, error) {
+	edit.Name = strings.TrimSpace(edit.Name)
+	if edit.Name == "" {
 		return nil, fmt.Errorf("name is required")
 	}
-	if target < 0 {
+	if edit.Target < 0 {
 		return nil, fmt.Errorf("target can't be negative")
 	}
-	if dueDay < 0 || dueDay > 31 {
+	if edit.DueDay < 0 || edit.DueDay > 31 {
 		return nil, fmt.Errorf("due day must be between 1 and 31")
 	}
-	if dueDay > 0 && target == 0 {
+	if edit.DueDay > 0 && edit.Target == 0 {
 		return nil, fmt.Errorf("a due day needs a monthly target")
 	}
 	c, err := GetCategory(ctx, userID, categoryID)
 	if err != nil {
 		return nil, err
 	}
+	today := time.Now().In(laPaz()).Format("2006-01-02")
+	if err := validateGoal(c, edit, today); err != nil {
+		return nil, err
+	}
 	var gid int64
-	if err := db.From(ctx).QueryRowContext(ctx, `SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, groupID, userID).Scan(&gid); err != nil {
+	if err := db.From(ctx).QueryRowContext(ctx, `SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, edit.GroupID, userID).Scan(&gid); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
+	start := c.goalStart
+	if edit.Goal == 0 {
+		start = goalStart{}
+	} else if c.Goal == 0 {
+		if start, err = startGoal(ctx, userID, categoryID, today[:7]); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := db.From(ctx).ExecContext(ctx,
-		`UPDATE categories SET name = ?, group_id = ?, target = ?, due_day = ? WHERE id = ? AND user_id = ?`, name, groupID, target, dueDay, categoryID, userID,
+		`UPDATE categories SET name = ?, group_id = ?, target = ?, due_day = ?,
+		 goal = ?, goal_date = ?, goal_start = ?, goal_activity_before = ?, goal_assigned_before = ?
+		 WHERE id = ? AND user_id = ?`,
+		edit.Name, edit.GroupID, edit.Target, edit.DueDay,
+		edit.Goal, edit.GoalDate, start.month, start.activityBefore, start.assignedBefore,
+		categoryID, userID,
 	); err != nil {
 		return nil, err
 	}
-	c.Name, c.GroupID, c.Target, c.DueDay = name, groupID, target, dueDay
-	return c, nil
+	return GetCategory(ctx, userID, categoryID)
 }
 
 func SetCategoryHidden(ctx context.Context, userID, categoryID int64, hidden bool) error {

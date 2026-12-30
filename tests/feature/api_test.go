@@ -880,6 +880,98 @@ func TestMonthlyTarget(t *testing.T) {
 	}
 }
 
+func TestGoalCountsMoneyPutIn(t *testing.T) {
+	ts := setup(t)
+	c := loginAdmin(t, ts)
+	laPaz := time.FixedZone("America/La_Paz", -4*3600)
+	today := time.Now().In(laPaz)
+	first := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
+	month := func(n int) string { return first.AddDate(0, n, 0).Format("2006-01") }
+
+	var group, bank, trip, u, out map[string]any
+	c.json("POST", "/v1/accounts", map[string]any{"name": "Bank", "type": "checking", "currency": "BOB", "starting_balance": 5000000, "date": month(-1) + "-01"}, nil, &bank)
+	c.json("POST", "/v1/category-groups", map[string]string{"name": "Dreams"}, nil, &group)
+	c.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Vacation", "currency": "BOB"}, nil, &trip)
+	path := "/v1/categories/" + itoa(int64(trip["id"].(float64)))
+	other := newClient(t, ts.URL)
+	other.json("POST", "/v1/auth/register", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+	c.json("POST", "/v1/admin/users/"+itoa(int64(u["id"].(float64)))+"/approve", map[string]any{}, nil, &u)
+	other.json("POST", "/v1/auth/login", map[string]string{"email": "other@example.com", "password": "password1"}, nil, &u)
+
+	assign := func(m string, amount int64) {
+		t.Helper()
+		if st := c.json("POST", "/v1/assign", map[string]any{"category_id": trip["id"], "month": m, "amount": amount}, nil, &out); st != 200 {
+			t.Fatalf("assign: %d %+v", st, out)
+		}
+	}
+	spend := func(date string, amount int64) {
+		t.Helper()
+		if st := c.json("POST", "/v1/transactions", map[string]any{"account_id": bank["id"], "category_id": trip["id"], "amount": -amount, "date": date}, nil, &out); st != 201 {
+			t.Fatalf("spend: %d %+v", st, out)
+		}
+	}
+	patch := func(by *client, body map[string]any, want int) {
+		t.Helper()
+		if st := by.json("PATCH", path, body, nil, &out); st != want {
+			t.Fatalf("patch %v: status %d want %d (%+v)", body, st, want, out)
+		}
+	}
+	expect := func(m, want string) {
+		t.Helper()
+		var plan map[string]any
+		c.json("GET", "/v1/plan?month="+m, nil, nil, &plan)
+		cat := plan["groups"].([]any)[0].(map[string]any)["categories"].([]any)[0].(map[string]any)
+		got := "none"
+		if p, ok := cat["goal_progress"].(map[string]any); ok {
+			got = fmt.Sprintf("saved %.0f, to go %.0f, needed %.0f", p["saved"], p["to_go"], p["needed"])
+		}
+		if got != want {
+			t.Fatalf("%s: %s, want %s", m, got, want)
+		}
+	}
+
+	assign(month(-1), 1300000)
+	spend(month(-1)+"-05", 100000)
+	assign(month(0), 500000)
+	spend(month(0)+"-01", 500000)
+
+	patch(c, map[string]any{"goal_date": month(6) + "-15"}, 400)
+	patch(c, map[string]any{"goal": -1}, 400)
+	patch(c, map[string]any{"goal": 2000000, "goal_date": month(-1) + "-15"}, 400)
+	patch(c, map[string]any{"goal": 2000000, "goal_date": "June"}, 400)
+	patch(c, map[string]any{"goal": 2000000, "target": 100}, 400)
+	patch(other, map[string]any{"goal": 2000000}, 404)
+	expect(month(0), "none")
+
+	patch(c, map[string]any{"goal": 2000000, "goal_date": month(6) + "-15"}, 200)
+	expect(month(0), "saved 1200000, to go 800000, needed 114300")
+	expect(month(-1), "none")
+
+	assign(month(0), 100000)
+	expect(month(0), "saved 1300000, to go 700000, needed 14300")
+	spend(month(0)+"-01", 400000)
+	expect(month(0), "saved 1300000, to go 700000, needed 14300")
+
+	expect(month(1), "saved 1300000, to go 700000, needed 116700")
+	expect(month(2), "saved 1300000, to go 700000, needed 140000")
+	expect(month(6), "saved 1300000, to go 700000, needed 700000")
+	expect(month(8), "saved 1300000, to go 700000, needed 700000")
+
+	assign(month(1), 400000)
+	expect(month(1), "saved 1700000, to go 300000, needed 0")
+	expect(month(2), "saved 1700000, to go 300000, needed 60000")
+
+	patch(c, map[string]any{"name": "Trip", "goal": 2100000}, 200)
+	expect(month(2), "saved 1700000, to go 400000, needed 80000")
+	patch(c, map[string]any{"target": 100}, 400)
+	patch(c, map[string]any{"goal_date": ""}, 200)
+	expect(month(2), "saved 1700000, to go 400000, needed 0")
+	assign(month(2), 500000)
+	expect(month(2), "saved 2200000, to go 0, needed 0")
+	patch(c, map[string]any{"goal": 0, "target": 100}, 200)
+	expect(month(2), "none")
+}
+
 func TestChangePassword(t *testing.T) {
 	ts := setup(t)
 	c := loginAdmin(t, ts)

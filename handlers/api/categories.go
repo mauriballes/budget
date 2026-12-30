@@ -66,11 +66,13 @@ func CreateCategory(r *web.Request) *web.Response {
 
 func UpdateCategory(r *web.Request) *web.Response {
 	body, bad := Bind[struct {
-		GroupID *int64  `json:"group_id"`
-		Name    *string `json:"name"`
-		Hidden  *bool   `json:"hidden"`
-		Target  *int64  `json:"target"`
-		DueDay  *int64  `json:"due_day"`
+		GroupID  *int64  `json:"group_id"`
+		Name     *string `json:"name"`
+		Hidden   *bool   `json:"hidden"`
+		Target   *int64  `json:"target"`
+		DueDay   *int64  `json:"due_day"`
+		Goal     *int64  `json:"goal"`
+		GoalDate *string `json:"goal_date"`
 	}](r)
 	if bad != nil {
 		return bad
@@ -82,24 +84,38 @@ func UpdateCategory(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		if body.Name != nil || body.GroupID != nil || body.Target != nil || body.DueDay != nil {
-			name, groupID, target, dueDay := current.Name, current.GroupID, current.Target, current.DueDay
-			if body.Name != nil {
-				name = *body.Name
+		edit := ledger.CategoryEdit{
+			GroupID: current.GroupID, Name: current.Name,
+			Target: current.Target, DueDay: current.DueDay,
+			Goal: current.Goal, GoalDate: current.GoalDate,
+		}
+		before := edit
+		if body.Name != nil {
+			edit.Name = *body.Name
+		}
+		if body.GroupID != nil {
+			edit.GroupID = *body.GroupID
+		}
+		if body.Target != nil {
+			edit.Target = *body.Target
+			if edit.Target == 0 {
+				edit.DueDay = 0
 			}
-			if body.GroupID != nil {
-				groupID = *body.GroupID
+		}
+		if body.DueDay != nil {
+			edit.DueDay = *body.DueDay
+		}
+		if body.Goal != nil {
+			edit.Goal = *body.Goal
+			if edit.Goal == 0 {
+				edit.GoalDate = ""
 			}
-			if body.Target != nil {
-				target = *body.Target
-				if target == 0 {
-					dueDay = 0
-				}
-			}
-			if body.DueDay != nil {
-				dueDay = *body.DueDay
-			}
-			if _, err := ledger.UpdateCategory(ctx, uid, id, groupID, name, target, dueDay); err != nil {
+		}
+		if body.GoalDate != nil {
+			edit.GoalDate = *body.GoalDate
+		}
+		if edit != before {
+			if _, err := ledger.UpdateCategory(ctx, uid, id, edit); err != nil {
 				return err
 			}
 		}

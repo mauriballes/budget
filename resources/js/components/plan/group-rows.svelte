@@ -8,6 +8,7 @@
 	import { cn } from '#lib/utils.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import AssignCell from './assign-cell.svelte';
+	import GoalLine from './goal-line.svelte';
 	import TargetLine from './target-line.svelte';
 
 	let {
@@ -75,6 +76,7 @@
 					</div>
 				{/if}
 				{#if c.target && !c.hidden}<TargetLine category={c} />{/if}
+				{#if c.goal_progress && !c.hidden}<GoalLine category={c} progress={c.goal_progress} />{/if}
 			</Table.Cell>
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.assigned)}</Table.Cell>
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{@render activityButton(c, '')}</Table.Cell>

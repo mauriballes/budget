@@ -56,3 +56,7 @@ export function monthLabel(ym: string): string {
 export function dayLabel(date: string): string {
 	return new Date(`${date}T00:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
+
+export function fullDayLabel(date: string): string {
+	return `${dayLabel(date)}, ${date.slice(0, 4)}`;
+}
