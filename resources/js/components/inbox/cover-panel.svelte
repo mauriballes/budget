@@ -31,7 +31,7 @@
 	} = $props();
 
 	const sorted = $derived(moneyPlaces(readyToAssign, [...candidates].sort((a, b) => b.available - a.available)));
-	let fromId = $state<string | null>(null);
+	let fromId = $state('');
 	let amount = $state<number | null>(untrack(() => overspent));
 	const form = useForm({});
 	const from = $derived(sorted.find((c) => c.key === fromId));

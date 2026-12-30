@@ -20,7 +20,7 @@
 
 	const needed = (c: Category) => Math.max(-c.available, c.target - c.assigned, 0);
 	let amount = $state<number | null>(untrack(() => (direction === 'out' ? category.available : needed(category) || null)));
-	let otherKey = $state<string | null>(null);
+	let otherKey = $state('');
 
 	const places = $derived(
 		moneyPlaces(

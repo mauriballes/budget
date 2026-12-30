@@ -3,6 +3,7 @@
 	import { router, useForm } from '@inertiajs/svelte';
 	import FormError from '#components/form-error.svelte';
 	import type { Category, Draft } from '#lib/types.js';
+	import CategoryPicker from '#components/category-picker.svelte';
 	import DateInput from '#components/date-input.svelte';
 	import FieldSelect from '#components/field-select.svelte';
 	import MoneyInput from '#components/money-input.svelte';
@@ -80,7 +81,7 @@
 				Category
 				{#if suggested}<span class="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs font-normal">Suggested</span>{/if}
 			</Label>
-			<FieldSelect
+			<CategoryPicker
 				id="confirm-category"
 				bind:value={categoryId}
 				placeholder="Choose category"

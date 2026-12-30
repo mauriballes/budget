@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { router, useForm } from '@inertiajs/svelte';
 	import { untrack } from 'svelte';
+	import CategoryPicker from '#components/category-picker.svelte';
 	import DateInput from '#components/date-input.svelte';
 	import FieldSelect from '#components/field-select.svelte';
 	import FormError from '#components/form-error.svelte';
@@ -97,7 +98,7 @@
 		</div>
 		<div class="grid gap-2">
 			<Label for="edit-category">Category</Label>
-			<FieldSelect id="edit-category" bind:value={categoryId} {items} />
+			<CategoryPicker id="edit-category" bind:value={categoryId} {items} />
 		</div>
 		<div class="grid gap-2">
 			<Label for="edit-amount">Amount ({transaction.currency})</Label>

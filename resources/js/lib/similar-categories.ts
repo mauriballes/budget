@@ -8,6 +8,11 @@ const words = (name: string) =>
 		.replace(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim();
 
+export const matchesName = (name: string, search: string) =>
+	words(search)
+		.split(' ')
+		.every((word) => words(name).includes(word));
+
 const contains = (a: string, b: string) => ` ${a} `.includes(` ${b} `);
 
 export function similarCategories(groups: Group[], name: string, currency: string, exceptId?: number) {

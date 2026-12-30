@@ -3,6 +3,7 @@
 	import FormError from '#components/form-error.svelte';
 	import { suggestCategory } from '#lib/suggest.js';
 	import type { Account, Category } from '#lib/types.js';
+	import CategoryPicker from '#components/category-picker.svelte';
 	import DateInput from '#components/date-input.svelte';
 	import FieldSelect from '#components/field-select.svelte';
 	import MoneyInput from '#components/money-input.svelte';
@@ -94,7 +95,7 @@
 	<div class="grid gap-2">
 		<Label for="txn-category">Category</Label>
 		<div class="flex gap-2">
-			<div class="min-w-0 flex-1"><FieldSelect id="txn-category" bind:value={categoryId} {items} /></div>
+			<div class="min-w-0 flex-1"><CategoryPicker id="txn-category" bind:value={categoryId} {items} /></div>
 			<Button
 				type="button"
 				variant="outline"
