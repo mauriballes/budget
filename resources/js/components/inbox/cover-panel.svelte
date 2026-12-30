@@ -51,7 +51,7 @@
 	}
 </script>
 
-<section aria-labelledby="cover-title" class="flex flex-col gap-4 rounded-md border-destructive/30 bg-destructive/5 border p-4">
+<section aria-labelledby="cover-title" class="flex flex-col gap-4 bg-destructive/5 rounded-md p-4">
 	<div>
 		<h3 id="cover-title" class="text-destructive font-semibold">
 			{categoryName} is overspent by {formatMoney(overspent, currency)}
@@ -69,7 +69,7 @@
 			</div>
 			<div class="grid gap-2">
 				<Label for="cover-amount">Amount</Label>
-				<MoneyInput id="cover-amount" bind:value={amount} required class="bg-background" />
+				<MoneyInput id="cover-amount" bind:value={amount} required class="bg-card" />
 			</div>
 			<Button type="submit" disabled={form.processing || !from || !amount || amount <= 0}>Cover</Button>
 			{#if from && amount != null && amount > 0}
@@ -83,6 +83,6 @@
 	{/if}
 
 	<div>
-		<Button variant="ghost" onclick={ondone}>Keep it overspent</Button>
+		<Button variant="ghost" class="-ml-2.5" onclick={ondone}>Keep it overspent</Button>
 	</div>
 </section>

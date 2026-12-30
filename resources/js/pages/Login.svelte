@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { useForm, usePage } from '@inertiajs/svelte';
 	import BrandLogo from '#components/brand-logo.svelte';
+	import FormError from '#components/form-error.svelte';
 	import { Button } from '#components/ui/button/index.js';
 	import * as Card from '#components/ui/card/index.js';
 	import { Input } from '#components/ui/input/index.js';
@@ -27,7 +28,6 @@
 	<Card.Root class="w-full max-w-sm">
 		<Card.Header>
 			<Card.Title><BrandLogo class="text-3xl" /></Card.Title>
-			<Card.Description>Give every boliviano and dollar a job. Agents write in; you confirm.</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<Tabs.Root bind:value={mode} class="mb-4">
@@ -52,9 +52,7 @@
 						required
 					/>
 				</div>
-				{#if form.errors.email || form.errors.password}
-					<p role="alert" class="text-destructive text-sm">{form.errors.email ?? form.errors.password}</p>
-				{/if}
+				<FormError errors={form.errors} />
 				{#if pending && mode === 'register'}
 					<p role="status" class="text-income text-sm">Registered. Wait for admin approval.</p>
 				{/if}

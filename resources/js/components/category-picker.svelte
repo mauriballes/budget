@@ -28,7 +28,7 @@
 				variant="outline"
 				role="combobox"
 				aria-expanded={open}
-				class="bg-background w-full min-w-0 justify-between font-normal"
+				class="bg-card w-full min-w-0 justify-between font-normal"
 			>
 				<span class={cn('truncate', !chosen && 'text-muted-foreground')}>
 					{chosen ? [chosen.label, chosen.amount].filter(Boolean).join(' · ') : placeholder}
@@ -39,7 +39,7 @@
 	</Popover.Trigger>
 	<Popover.Content class="w-(--bits-popover-anchor-width) min-w-64 p-0" align="start" collisionPadding={8}>
 		<Command.Root {value} filter={(_, search, keywords) => (matchesName(keywords?.[0] ?? '', search) ? 1 : 0)}>
-			<Command.Input placeholder="Search categories…" />
+			<Command.Input placeholder="Search categories" />
 			<Command.List>
 				<Command.Empty>No category found.</Command.Empty>
 				<Command.Group>

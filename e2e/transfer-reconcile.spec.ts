@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choose, MONTH, seed, signInNewUser } from './helpers';
+import { choose, dayText, MONTH, seed, signInNewUser } from './helpers';
 
 test('transfer between BOB accounts and reconcile the wallet', async ({ page }) => {
 	await signInNewUser(page, 'xfer');
@@ -51,7 +51,7 @@ test('transfer between BOB accounts and reconcile the wallet', async ({ page }) 
 	await expect(calendar).toHaveCount(0);
 	await expect(dateButton).toHaveText(picked!);
 	await page.getByRole('button', { name: 'Save transaction' }).click();
-	await expect(page.getByRole('row').filter({ hasText: 'Tip jar' })).toContainText(`${MONTH}-01`);
+	await expect(page.getByRole('row').filter({ hasText: 'Tip jar' })).toContainText(dayText(`${MONTH}-01`));
 
 	const texts = await page.getByRole('table').last().getByRole('row').allTextContents();
 	expect(texts.findIndex((t) => t.includes('Tip jar'))).toBeLessThan(texts.findIndex((t) => t.includes('Starting balance')));

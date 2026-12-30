@@ -45,7 +45,7 @@
 	</div>
 {/if}
 
-<div class="overflow-x-auto rounded-md border">
+<div class="bg-card overflow-x-auto rounded-md border">
 	<Table.Root>
 		<Table.Header>
 			<Table.Row>

@@ -23,7 +23,7 @@ async function adminActs(browser: import('@playwright/test').Browser, email: str
 	const res = await page.request.post('/v1/auth/register', { data: ADMIN, headers: { 'X-XSRF-TOKEN': await xsrf(page.request) } });
 	expect([201, 409]).toContain(res.status());
 	await signIn(page, ADMIN.email, ADMIN.password);
-	await page.getByRole('link', { name: 'Admin' }).click();
+	await page.getByRole('link', { name: 'Users' }).click();
 	const row = page.getByRole('row', { name: email });
 	await row.getByRole('button', { name: action }).click();
 	await expect(row).toContainText(action === 'Approve' ? 'active' : 'rejected');
@@ -35,7 +35,7 @@ test('a new user waits for approval, then signs in', async ({ page, browser }) =
 	await register(page, email);
 
 	await signIn(page, email);
-	await expect(page.getByRole('alert')).toHaveText('pending approval');
+	await expect(page.getByRole('alert')).toHaveText('An admin has not approved your account yet.');
 
 	await adminActs(browser, email, 'Approve');
 
@@ -50,7 +50,7 @@ test('a rejected user cannot sign in', async ({ page, browser }) => {
 	await adminActs(browser, email, 'Reject');
 
 	await signIn(page, email);
-	await expect(page.getByRole('alert')).toHaveText('rejected');
+	await expect(page.getByRole('alert')).toHaveText('An admin rejected your account.');
 	await expect(page).toHaveURL(/\/login$/);
 });
 
@@ -74,7 +74,7 @@ test('change password in Settings, then sign in with the new one', async ({ page
 
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await signIn(page, user.email, user.password);
-	await expect(page.getByRole('alert')).toHaveText('invalid email or password');
+	await expect(page.getByRole('alert')).toHaveText('Wrong email or password.');
 	await signIn(page, user.email, 'fresh-pass-456');
 	await expect(page).toHaveURL('/');
 });

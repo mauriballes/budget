@@ -45,7 +45,7 @@
 		<FieldSelect
 			id="transfer-to"
 			bind:value={toId}
-			placeholder={from && !targets.length ? `No other ${from.currency} account` : 'Choose…'}
+			placeholder={from && !targets.length ? `No other ${from.currency} account` : 'Choose'}
 			items={targets.map((a) => ({ value: String(a.id), label: a.name }))}
 		/>
 	</div>
@@ -54,5 +54,5 @@
 		<MoneyInput id="transfer-amount" bind:value={amount} required />
 	</div>
 	<FormError errors={form.errors} class="sm:col-span-full" />
-	<Button type="submit" disabled={!from || !toId || !amount || amount <= 0}>Transfer</Button>
+	<Button type="submit" variant="outline" disabled={!from || !toId || !amount || amount <= 0}>Transfer</Button>
 </form>

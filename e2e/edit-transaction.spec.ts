@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { api, available, MONTH, seed, signInNewUser } from './helpers';
+import { api, available, dayText, MONTH, seed, signInNewUser } from './helpers';
 
 test('move a spend saved on the wrong account and fix its details @phone', async ({ page }) => {
 	await signInNewUser(page, 'edit');
@@ -24,7 +24,7 @@ test('move a spend saved on the wrong account and fix its details @phone', async
 
 	await page.goto(`/accounts/${accounts.Checking}`);
 	await expect(page.getByRole('heading', { name: 'Checking' })).toBeVisible();
-	await page.getByRole('button', { name: `Edit Hipermaxi on ${MONTH}-02` }).click();
+	await page.getByRole('button', { name: `Edit Hipermaxi on ${dayText(`${MONTH}-02`)}` }).click();
 
 	const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
 	await expect(dialog.getByLabel('Amount (BOB)')).toHaveValue('40.00');
@@ -51,7 +51,7 @@ test('move a spend saved on the wrong account and fix its details @phone', async
 	await expect(available(page, 'Dining')).toContainText('5.00');
 
 	await page.goto(`/accounts/${accounts.Wallet}`);
-	await page.getByRole('button', { name: `Edit Pollos Copacabana on ${MONTH}-02` }).click();
+	await page.getByRole('button', { name: `Edit Pollos Copacabana on ${dayText(`${MONTH}-02`)}` }).click();
 	const again = page.getByRole('dialog', { name: 'Edit transaction' });
 	await again.getByRole('button', { name: 'Delete transaction' }).click();
 	await again.getByRole('button', { name: 'Keep it' }).click();

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { inertia } from '@inertiajs/svelte';
+	import { inertia, router } from '@inertiajs/svelte';
 	import { untrack } from 'svelte';
 	import AddAccountForm from '#components/accounts/add-account-form.svelte';
 	import TransferForm from '#components/accounts/transfer-form.svelte';
@@ -14,6 +14,10 @@
 	const canTransfer = $derived(open.some((a, i) => open.some((b, j) => j !== i && b.currency === a.currency)));
 
 	let adding = $state(untrack(() => shared.accounts.length === 0));
+
+	function openAccount(e: MouseEvent, id: number) {
+		if (!(e.target as Element).closest('a')) router.visit(`/accounts/${id}`);
+	}
 </script>
 
 <svelte:head><title>Accounts · Budget</title></svelte:head>
@@ -36,22 +40,20 @@
 	{/if}
 
 	{#if accounts.length}
-		<div class="overflow-x-auto rounded-md border">
+		<div class="bg-card overflow-x-auto rounded-md border">
 			<Table.Root>
 				<Table.Header>
-					<Table.Row>
+					<Table.Row class="hover:bg-transparent">
 						<Table.Head>Name</Table.Head>
 						<Table.Head>Type</Table.Head>
-						<Table.Head>Currency</Table.Head>
 						<Table.Head class="text-right">Balance</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
 					{#each accounts as a (a.id)}
-						<Table.Row>
-							<Table.Cell><a class="font-medium hover:underline" href="/accounts/{a.id}" use:inertia>{a.name}</a></Table.Cell>
-							<Table.Cell class="capitalize">{a.type}</Table.Cell>
-							<Table.Cell>{a.currency}</Table.Cell>
+						<Table.Row class="cursor-pointer" onclick={(e) => openAccount(e, a.id)}>
+							<Table.Cell><a class="font-medium" href="/accounts/{a.id}" use:inertia>{a.name}</a></Table.Cell>
+							<Table.Cell class="first-letter:uppercase">{a.type}{a.closed ? ', closed' : ''}</Table.Cell>
 							<Table.Cell class="text-right tabular-nums">{formatMoney(a.balance, a.currency)}</Table.Cell>
 						</Table.Row>
 					{/each}
@@ -66,7 +68,7 @@
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Transfer</Card.Title>
-				<Card.Description>Between accounts of the same currency. Ready to Assign does not change.</Card.Description>
+				<Card.Description>Between accounts in the same currency.</Card.Description>
 			</Card.Header>
 			<Card.Content><TransferForm /></Card.Content>
 		</Card.Root>

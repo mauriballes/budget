@@ -3,22 +3,13 @@
 	import { Button } from '#components/ui/button/index.js';
 	import { Calendar } from '#components/ui/calendar/index.js';
 	import * as Popover from '#components/ui/popover/index.js';
-	import { today } from '#lib/money.js';
+	import { fullDayLabel, today } from '#lib/money.js';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 
 	let { id, value = $bindable(today()), emptyLabel }: { id: string; value?: string; emptyLabel?: string } = $props();
 
 	let open = $state(false);
 	const selected = $derived(value ? parseDate(value) : undefined);
-	const label = $derived(
-		!selected ? emptyLabel : new Date(Date.UTC(selected.year, selected.month - 1, selected.day)).toLocaleDateString('en', {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			timeZone: 'UTC'
-		})
-	);
 
 	function pick(d: DateValue | undefined) {
 		if (d) value = d.toString();
@@ -29,9 +20,9 @@
 <Popover.Root bind:open>
 	<Popover.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} {id} variant="outline" class="bg-background justify-start font-normal" aria-describedby="{id}-value">
+			<Button {...props} {id} variant="outline" class="bg-card justify-start font-normal" aria-describedby="{id}-value">
 				<CalendarIcon class="size-4" aria-hidden="true" />
-				<span id="{id}-value">{label}</span>
+				<span id="{id}-value">{value ? fullDayLabel(value) : emptyLabel}</span>
 			</Button>
 		{/snippet}
 	</Popover.Trigger>

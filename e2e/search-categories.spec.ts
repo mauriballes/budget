@@ -16,7 +16,7 @@ test('find a category by typing part of its name', { tag: '@phone' }, async ({ p
 	await page.goto(`/accounts/${accounts.Checking}`);
 
 	const category = page.getByRole('combobox', { name: 'Category' });
-	const search = page.getByPlaceholder('Search categories…');
+	const search = page.getByPlaceholder('Search categories');
 	const options = page.getByRole('option');
 	await category.click();
 	await expect(search).toBeFocused();

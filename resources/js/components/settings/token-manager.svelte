@@ -5,7 +5,6 @@
 	import { toastErrors } from '#lib/notify.js';
 	import { toast } from 'svelte-sonner';
 	import type { Token } from '#lib/types.js';
-	import { Badge } from '#components/ui/badge/index.js';
 	import { Button } from '#components/ui/button/index.js';
 	import { Input } from '#components/ui/input/index.js';
 	import { Label } from '#components/ui/label/index.js';
@@ -53,7 +52,7 @@
 			<Label for="token-permission">Permission</Label>
 			<FieldSelect id="token-permission" bind:value={permission} items={PERMISSIONS} />
 		</div>
-		<Button type="submit" disabled={form.processing}>New token</Button>
+		<Button type="submit" variant="outline" disabled={form.processing}>Create token</Button>
 		<FormError errors={form.errors} class="w-full" />
 	</form>
 
@@ -68,15 +67,13 @@
 		</div>
 	{/if}
 
-	<ul class="divide-y rounded-md border" aria-label="Agent tokens">
+	<ul class="divide-y" aria-label="Agent tokens">
 		{#each tokens as t (t.id)}
-			<li class="flex items-center justify-between gap-2 p-3 text-sm">
+			<li class="flex items-center justify-between gap-2 py-2 text-sm">
 				<span class="flex flex-wrap items-center gap-2">
 					<span class="font-medium">{t.name}</span>
-					<code class="text-muted-foreground">{t.prefix}…</code>
-					<Badge variant={t.permission === 'full' ? 'default' : 'secondary'}>
-						{PERMISSIONS.find((p) => p.value === t.permission)?.label}
-					</Badge>
+					<code class="text-muted-foreground">{t.prefix}</code>
+					<span class="text-muted-foreground">{PERMISSIONS.find((p) => p.value === t.permission)?.label}</span>
 				</span>
 				<Button variant="ghost" size="sm" aria-label="Revoke {t.name}" onclick={() => remove(t)}>Revoke</Button>
 			</li>

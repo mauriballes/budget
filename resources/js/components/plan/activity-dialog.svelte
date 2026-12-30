@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { inertia } from '@inertiajs/svelte';
 	import * as Dialog from '#components/ui/dialog/index.js';
-	import { formatMoney, monthLabel } from '#lib/money.js';
+	import { formatMoney, fullDayLabel, monthLabel } from '#lib/money.js';
 	import { shared } from '#lib/shared.svelte.js';
 	import type { Category, Transaction } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -24,7 +24,17 @@
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if !transactions}
-			<p class="text-muted-foreground">Loading…</p>
+			<div role="status" aria-label="Loading transactions" class="animate-pulse divide-y">
+				{#each { length: 3 }}
+					<div class="flex justify-between py-2.5">
+						<div class="grid gap-2 py-1">
+							<div class="bg-muted h-3 w-36 rounded"></div>
+							<div class="bg-muted h-2.5 w-28 rounded"></div>
+						</div>
+						<div class="bg-muted my-1 h-3 w-16 rounded"></div>
+					</div>
+				{/each}
+			</div>
 		{:else if transactions.length === 0}
 			<p class="text-muted-foreground">No transactions this month.</p>
 		{:else}
@@ -34,7 +44,7 @@
 						<div class="min-w-0">
 							<p class="font-medium break-words">{t.payee || t.memo || 'No payee'}</p>
 							<p class="text-muted-foreground text-xs tabular-nums">
-								{t.date} ·
+								{fullDayLabel(t.date)} ·
 								<a href="/accounts/{t.account_id}" use:inertia class="underline underline-offset-2">{accountName(t.account_id)}</a>
 							</p>
 							{#if t.payee && t.memo}

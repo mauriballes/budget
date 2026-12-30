@@ -65,7 +65,7 @@
 		<Table.Row aria-label={c.name} class={cn(c.hidden && 'text-muted-foreground')}>
 			<Table.Cell class="whitespace-normal">
 				{c.name} <span class="text-muted-foreground text-xs">{c.currency}</span>
-				{#if c.hidden}<Badge variant="secondary" class="ml-1">Hidden</Badge>{/if}
+				{#if c.hidden}<Badge variant="outline" class="ml-1">Hidden</Badge>{/if}
 				<div class="text-muted-foreground text-xs tabular-nums sm:hidden">
 					Assigned {formatMoney(c.assigned)} · {@render activityButton(c, 'Activity ')}
 				</div>

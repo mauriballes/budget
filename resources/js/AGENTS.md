@@ -22,7 +22,7 @@ A page lays out components from its props. Forms and tables live in `components/
 
 - Runes only (`$state`, `$derived`, `$effect`, `$props`). No `$:`, no stores.
 - Import with explicit paths through `#lib` and `#components`: `#lib/money.js`, `#components/ui/button/index.js`. Directory and extensionless imports do not resolve.
-- Writes go through Inertia: `useForm(...).post('/covers', …)` or `router.post`/`patch`/`delete` to the web routes in `routes/web.go`. The handler validates, flashes a toast with `pages.Toast`, and returns `web.Back()`; field errors come back as `form.errors`. Pages never call `fetch` (the only exception is `lib/suggest.ts`).
+- Writes go through Inertia: `useForm(...).post('/covers', …)` or `router.post`/`patch`/`delete` to the web routes in `routes/web.go`. The handler validates, flashes a toast with `pages.Toast` when the result is not already on screen, and returns `web.Back()`; field errors come back as `form.errors`. Pages never call `fetch` (the only exception is `lib/suggest.ts`).
 - Money stays integer minor units. Read amounts with `MoneyInput` (or `parseMoney`), show them with `formatMoney`. Never `parseFloat` money.
 - A select that filters by currency (categories for an account, transfer targets, cover sources) must only offer same-currency items. The server rejects mixing, but the UI should not offer it. Pick categories with `CategoryPicker`, which has a search field; use `FieldSelect` for short fixed lists.
 - Add shadcn components with `npx shadcn-svelte@latest add <name>`, then commit what it writes.

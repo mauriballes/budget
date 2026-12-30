@@ -39,7 +39,7 @@
 					amount < 0 && 'bg-destructive text-white'
 				)}
 			>
-				<div class="text-xs opacity-80">Ready to Assign · {cur}</div>
+				<div class="text-xs opacity-80">Ready to Assign</div>
 				<div class="font-semibold tabular-nums">{formatMoney(amount, cur)}</div>
 			</div>
 		{/each}

@@ -12,13 +12,13 @@ test('create a notes token and a full access token in Settings @phone', async ({
 	const tokens = page.getByRole('list', { name: 'Agent tokens' }).getByRole('listitem');
 
 	await page.getByLabel('Token name').fill('puck');
-	await page.getByRole('button', { name: 'New token' }).click();
+	await page.getByRole('button', { name: 'Create token' }).click();
 	await expect(tokens.filter({ hasText: 'puck' })).toContainText('Notes only');
 	expect(await plan()).toBe(403);
 
 	await page.getByLabel('Token name').fill('operator');
 	await choose(page, 'Permission', 'Full access');
-	await page.getByRole('button', { name: 'New token' }).click();
+	await page.getByRole('button', { name: 'Create token' }).click();
 	await expect(tokens.filter({ hasText: 'operator' })).toContainText('Full access');
 	expect(await plan()).toBe(200);
 	await agent.dispose();

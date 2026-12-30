@@ -36,8 +36,12 @@ func Store(r *web.Request) *web.Response {
 	}
 	u, err := auth.Authenticate(r, form.Email, form.Password)
 	switch {
-	case errors.Is(err, auth.ErrInvalidLogin), errors.Is(err, auth.ErrPending), errors.Is(err, auth.ErrRejected):
-		return web.Invalid("email", err.Error())
+	case errors.Is(err, auth.ErrInvalidLogin):
+		return web.Invalid("email", "Wrong email or password.")
+	case errors.Is(err, auth.ErrPending):
+		return web.Invalid("email", "An admin has not approved your account yet.")
+	case errors.Is(err, auth.ErrRejected):
+		return web.Invalid("email", "An admin rejected your account.")
 	case err != nil:
 		return web.Fail(err)
 	}

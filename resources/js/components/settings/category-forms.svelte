@@ -56,7 +56,7 @@
 			<FieldSelect
 				id="category-group"
 				bind:value={groupId}
-				placeholder={groups.length ? 'Choose…' : 'Add a group first'}
+				placeholder={groups.length ? 'Choose' : 'Add a group first'}
 				items={groups.map((g) => ({ value: String(g.id), label: g.name }))}
 			/>
 		</div>
@@ -69,7 +69,7 @@
 			<FieldSelect id="category-currency" bind:value={currency} items={CURRENCIES.map((c) => ({ value: c, label: c }))} />
 		</div>
 		<SimilarCategoryWarning {groups} name={categoryName} {currency} class="sm:order-last sm:col-span-4" />
-		<Button type="submit" disabled={!groupId}>Add category</Button>
+		<Button type="submit" variant="outline" disabled={!groupId}>Add category</Button>
 		<FormError errors={categoryForm.errors} class="sm:col-span-4" />
 	</form>
 </div>

@@ -40,7 +40,7 @@
 		<FieldSelect
 			id="account-type"
 			bind:value={type}
-			items={ACCOUNT_TYPES.map((t) => ({ value: t, label: t }))}
+			items={ACCOUNT_TYPES.map((t) => ({ value: t, label: t[0].toUpperCase() + t.slice(1) }))}
 		/>
 	</div>
 	<div class="grid gap-2">

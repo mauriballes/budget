@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { inertia, router } from '@inertiajs/svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ReconcileForm from '#components/accounts/reconcile-form.svelte';
 	import RegisterTable from '#components/accounts/register-table.svelte';
 	import TransactionForm from '#components/accounts/transaction-form.svelte';
@@ -21,7 +22,9 @@
 
 <div class="flex flex-col gap-6">
 	<div>
-		<a href="/accounts" use:inertia class="text-muted-foreground text-sm hover:underline">← Accounts</a>
+		<a href="/accounts" use:inertia class="text-muted-foreground inline-flex items-center gap-1 text-sm hover:underline">
+			<ChevronLeft class="size-4" aria-hidden="true" />Accounts
+		</a>
 		<div class="mt-1 flex flex-wrap items-baseline justify-between gap-2">
 			<h2 class="text-xl font-semibold">{account.name}</h2>
 			<p class="text-lg tabular-nums">
@@ -31,7 +34,7 @@
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<p class="text-muted-foreground text-sm">
 				<span class="capitalize">{account.type}</span> · {account.currency}
-				{#if account.closed}<Badge variant="secondary" class="ml-1">Closed</Badge>{/if}
+				{#if account.closed}<Badge variant="outline" class="ml-1">Closed</Badge>{/if}
 			</p>
 			<Button size="sm" variant="outline" onclick={toggleClosed}>
 				{account.closed ? 'Reopen account' : 'Close account'}
@@ -56,7 +59,7 @@
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Reconcile</Card.Title>
-				<Card.Description>Type what the bank or wallet really holds. The difference adjusts Ready to Assign.</Card.Description>
+				<Card.Description>Enter the balance your bank or wallet shows. The difference adjusts Ready to Assign.</Card.Description>
 			</Card.Header>
 			<Card.Content><ReconcileForm {account} /></Card.Content>
 		</Card.Root>

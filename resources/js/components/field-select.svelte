@@ -6,7 +6,7 @@
 		value = $bindable(''),
 		id,
 		items,
-		placeholder = 'Choose…',
+		placeholder = 'Choose',
 		class: className = 'w-full'
 	}: { value?: string; id: string; items: Item[]; placeholder?: string; class?: string } = $props();
 

@@ -3,7 +3,8 @@ import { toast } from 'svelte-sonner';
 
 export const firstError = (errors: Record<string, string | string[] | undefined>) => {
 	const first = Object.values(errors).find((e) => e !== undefined);
-	return Array.isArray(first) ? first[0] : first;
+	const message = Array.isArray(first) ? first[0] : first;
+	return message && message[0].toUpperCase() + message.slice(1);
 };
 
 export const toastErrors = {

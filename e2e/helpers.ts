@@ -3,6 +3,8 @@ import { expect, request, test, type APIRequestContext, type Page } from '@playw
 export const ADMIN = { email: 'admin@e2e.test', password: 'admin-pass-1' };
 export const MONTH = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date()).slice(0, 7);
 export const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
+export const dayText = (date: string) =>
+	new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 
 let n = 0;
 export const uniqueEmail = (tag: string) => `${tag}-${Date.now()}-${process.pid}-${n++}@e2e.test`;

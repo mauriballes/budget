@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { inertia, page, router } from '@inertiajs/svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ConfirmForm from '#components/inbox/confirm-form.svelte';
 	import CoverPanel from '#components/inbox/cover-panel.svelte';
 	import { Button } from '#components/ui/button/index.js';
 	import * as Card from '#components/ui/card/index.js';
-	import { formatMoney } from '#lib/money.js';
+	import { formatMoney, fullDayLabel } from '#lib/money.js';
 	import type { Category, ConfirmResult, Draft } from '#lib/types.js';
 
 	let { draft, categories }: { id: number; draft: Draft | null; categories: Category[] } = $props();
@@ -17,8 +18,10 @@
 
 <svelte:head><title>Confirm draft · Budget</title></svelte:head>
 
-<div class="mx-auto max-w-2xl">
-	<a href="/inbox" use:inertia class="text-muted-foreground text-sm hover:underline">← Inbox</a>
+<div>
+	<a href="/inbox" use:inertia class="text-muted-foreground inline-flex items-center gap-1 text-sm hover:underline">
+		<ChevronLeft class="size-4" aria-hidden="true" />Inbox
+	</a>
 	<Card.Root class="mt-2">
 		<Card.Header><Card.Title>{result ? 'Spend recorded' : 'Confirm draft'}</Card.Title></Card.Header>
 		<Card.Content>
@@ -26,7 +29,7 @@
 				{@const t = result.transaction}
 				<p role="status" class="text-income mb-4">
 					Saved {formatMoney(Math.abs(t.amount), t.currency)} from
-					{result.account_name || 'account'} to {result.category_name || 'category'} on {t.date}.
+					{result.account_name || 'account'} to {result.category_name || 'category'} on {fullDayLabel(t.date)}.
 				</p>
 				{#if result.overspent && t.category_id != null}
 					<CoverPanel

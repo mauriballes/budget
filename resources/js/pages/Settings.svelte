@@ -26,8 +26,8 @@
 		<Card.Header>
 			<Card.Title>Agent tokens</Card.Title>
 			<Card.Description>
-				Notes only saves drafts and reads balances through MCP. Full access can also change your accounts, transactions,
-				and budget through <code>/v1</code>. No token can manage tokens, users, or your password.
+				A Notes only token can add drafts and read balances. A Full access token can also change your accounts,
+				transactions, and budget. No token can manage tokens, users, or your password.
 			</Card.Description>
 		</Card.Header>
 		<Card.Content><TokenManager {tokens} /></Card.Content>
@@ -36,7 +36,7 @@
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Password</Card.Title>
-			<Card.Description>Other devices are signed out. Agent tokens keep working.</Card.Description>
+			<Card.Description>Changing it signs out your other devices. Agent tokens keep working.</Card.Description>
 		</Card.Header>
 		<Card.Content><PasswordForm /></Card.Content>
 	</Card.Root>

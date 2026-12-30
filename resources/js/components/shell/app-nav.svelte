@@ -19,7 +19,7 @@
 		{ href: '/inbox', label: 'Inbox', icon: InboxIcon, count: shared.inboxCount },
 		{ href: '/accounts', label: 'Accounts', icon: Landmark },
 		{ href: '/settings', label: 'Settings', icon: SettingsIcon },
-		...(shared.user?.is_admin ? [{ href: '/admin', label: 'Admin', icon: ShieldCheck }] : [])
+		...(shared.user?.is_admin ? [{ href: '/admin', label: 'Users', icon: ShieldCheck }] : [])
 	]);
 
 	function active(href: string) {

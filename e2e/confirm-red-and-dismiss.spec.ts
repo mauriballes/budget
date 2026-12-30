@@ -25,7 +25,7 @@ test('leave it red, and dismiss without posting @phone', async ({ page }) => {
 	await expect(page).toHaveURL(/\/inbox$/);
 
 	await page.getByRole('link', { name: /taxi 15 bs/ }).click();
-	await expect(page.getByLabel('Category')).toHaveText('Choose category');
+	await expect(page.getByLabel('Category')).toHaveText('Choose a category');
 	await expect(page.getByRole('button', { name: 'Confirm' })).toBeDisabled();
 	await choose(page, 'Category', 'Rent');
 	await expect(page.getByRole('button', { name: 'Confirm' })).toBeEnabled();

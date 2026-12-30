@@ -49,11 +49,6 @@ func Update(r *web.Request) *web.Response {
 		if err := ledger.SetCategoryHidden(r, uid, id, *form.Hidden); err != nil {
 			return pages.Invalid("hidden", err)
 		}
-		if *form.Hidden {
-			pages.Toast(r, "Category hidden")
-		} else {
-			pages.Toast(r, "Category unhidden")
-		}
 		return web.Back()
 	}
 	edit := ledger.CategoryEdit{
@@ -64,6 +59,5 @@ func Update(r *web.Request) *web.Response {
 	if _, err := ledger.UpdateCategory(r, uid, id, edit); err != nil {
 		return pages.Invalid("name", err)
 	}
-	pages.Toast(r, "Category saved")
 	return web.Back()
 }

@@ -12,7 +12,6 @@
 	import { Label } from '#components/ui/label/index.js';
 	import { today } from '#lib/money.js';
 	import { toast } from 'svelte-sonner';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 
 	let { account, allCategories }: { account: Account; allCategories: Category[] } = $props();
 
@@ -104,8 +103,7 @@
 				disabled={!payee.trim() || suggesting}
 				onclick={suggest}
 			>
-				<Sparkles class="size-4" aria-hidden="true" />
-				<span class="hidden sm:inline">Suggest</span>
+				Suggest
 			</Button>
 		</div>
 	</div>

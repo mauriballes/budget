@@ -38,21 +38,21 @@
 {#if groups.length === 0}
 	<p class="text-muted-foreground text-sm">No groups yet. Add one below.</p>
 {:else}
-	<ul class="divide-y rounded-md border" aria-label="Categories by group">
+	<ul class="flex flex-col gap-2" aria-label="Categories by group">
 		{#each groups as g (g.id)}
 			<li aria-label={g.name}>
 				{#if isEditing('group', g.id)}
-					<form class="bg-muted/50 flex flex-wrap items-end gap-2 p-3" onsubmit={saveGroup}>
+					<form class="bg-muted/50 flex flex-wrap items-end gap-2 rounded-md p-3" onsubmit={saveGroup}>
 						<div class="grid min-w-40 flex-1 gap-1">
 							<Label for="edit-group-{g.id}">Group name</Label>
 							<Input id="edit-group-{g.id}" bind:value={name} required />
 						</div>
-						<Button type="submit" size="sm" disabled={form.processing}>Save</Button>
+						<Button type="submit" size="sm" disabled={form.processing}>Save group</Button>
 						<Button type="button" size="sm" variant="ghost" onclick={() => (editing = null)}>Cancel</Button>
 						<FormError errors={form.errors} class="w-full" />
 					</form>
 				{:else}
-					<div class="bg-muted/50 flex items-center justify-between gap-2 px-3 py-2">
+					<div class="bg-muted/50 flex items-center justify-between gap-2 rounded-md px-3 py-1.5">
 						<span class="font-semibold">{g.name}</span>
 						<Button size="sm" variant="ghost" aria-label="Rename {g.name}" onclick={() => editGroup(g)}>Rename</Button>
 					</div>
@@ -63,10 +63,10 @@
 							{#if isEditing('category', c.id)}
 								<CategoryEditForm category={c} {groups} onclose={() => (editing = null)} />
 							{:else}
-								<div class="flex items-center justify-between gap-2 py-1.5 pr-3 pl-6 text-sm">
+								<div class="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
 									<span class={c.hidden ? 'text-muted-foreground' : ''}>
-										{c.name} <Badge variant="outline" class="ml-1">{c.currency}</Badge>
-										{#if c.hidden}<Badge variant="secondary" class="ml-1">Hidden</Badge>{/if}
+										{c.name} <span class="text-muted-foreground text-xs">{c.currency}</span>
+										{#if c.hidden}<Badge variant="outline" class="ml-1">Hidden</Badge>{/if}
 										{#if c.target}
 											<span class="text-muted-foreground ml-1 text-xs tabular-nums">{formatMoney(c.target)} a month{c.due_day ? `, due day ${c.due_day}` : ''}</span>
 										{:else if c.goal}

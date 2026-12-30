@@ -74,10 +74,5 @@ func Update(r *web.Request) *web.Response {
 	if _, err := ledger.SetAccountClosed(r, pages.UserID(r), id, form.Closed); err != nil {
 		return pages.Invalid("closed", err)
 	}
-	if form.Closed {
-		pages.Toast(r, "Account closed")
-	} else {
-		pages.Toast(r, "Account reopened")
-	}
 	return web.Back()
 }

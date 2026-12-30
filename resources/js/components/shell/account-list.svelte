@@ -21,7 +21,7 @@
 </script>
 
 <section aria-label="Account balances" class="flex flex-col gap-3">
-	<h2 class="text-muted-foreground px-3 text-xs font-semibold tracking-wide uppercase">Accounts</h2>
+	<h2 class="text-muted-foreground px-3 text-sm font-medium">Accounts</h2>
 	{#each sections as s (s.currency)}
 		<div class="flex flex-col">
 			<div class="flex items-baseline justify-between gap-2 px-3 pb-1 text-xs font-semibold">

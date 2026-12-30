@@ -15,7 +15,7 @@
 </script>
 
 {#if similar.length}
-	<div role="status" class="bg-muted flex gap-2 rounded-md border p-3 text-sm {className}">
+	<div role="status" class="bg-muted flex gap-2 rounded-md p-3 text-sm {className}">
 		<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 		<div>
 			<p class="font-medium">You already have a similar {currency} category</p>

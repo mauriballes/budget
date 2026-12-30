@@ -101,7 +101,7 @@
 		{/if}
 	</p>
 	<div class="flex flex-wrap gap-2 sm:col-span-3">
-		<Button type="submit" size="sm" disabled={form.processing}>Save</Button>
+		<Button type="submit" size="sm" disabled={form.processing}>Save category</Button>
 		<Button type="button" size="sm" variant="ghost" onclick={onclose}>Cancel</Button>
 		<FormError errors={form.errors} class="w-full" />
 	</div>

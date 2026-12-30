@@ -38,6 +38,5 @@ func Update(r *web.Request) *web.Response {
 	if _, err := ledger.RenameGroup(r, pages.UserID(r), id, form.Name); err != nil {
 		return pages.Invalid("name", err)
 	}
-	pages.Toast(r, "Group saved")
 	return web.Back()
 }

@@ -59,11 +59,13 @@
 </script>
 
 <form class="flex flex-col gap-4" onsubmit={confirm}>
-	<blockquote class="bg-muted rounded-md p-3 text-lg">{draft.raw_text}</blockquote>
+	<blockquote class="bg-muted rounded-md p-3 text-base">{draft.raw_text}</blockquote>
 	{#if draft.parse_error}
 		<Alert.Root variant="destructive">
-			<Alert.Title>Could not read this note</Alert.Title>
-			<Alert.Description>{draft.parse_error}. Fill in the amount yourself.</Alert.Description>
+			<Alert.Title class="first-letter:uppercase">{draft.parse_error}</Alert.Title>
+			<Alert.Description>
+				{draft.amount == null ? 'Enter the amount below.' : 'Check that the account below is in the right currency.'}
+			</Alert.Description>
 		</Alert.Root>
 	{/if}
 
@@ -84,7 +86,6 @@
 			<CategoryPicker
 				id="confirm-category"
 				bind:value={categoryId}
-				placeholder="Choose category"
 				items={categories.map((c) => ({ value: String(c.id), label: c.name }))}
 			/>
 		</div>
@@ -108,7 +109,7 @@
 	<FormError errors={form.errors} />
 
 	<div class="flex flex-wrap gap-2">
-		<Button type="submit" disabled={form.processing || !category || !amount || amount <= 0}>Confirm</Button>
-		<Button type="button" variant="outline" onclick={dismiss}>Dismiss</Button>
+		<Button type="submit" disabled={form.processing || !category || !amount || amount <= 0}>Confirm spend</Button>
+		<Button type="button" variant="outline" onclick={dismiss}>Dismiss draft</Button>
 	</div>
 </form>

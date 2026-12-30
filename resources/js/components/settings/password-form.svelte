@@ -41,7 +41,7 @@
 			required
 		/>
 	</div>
-	<Button type="submit" disabled={mismatch || next.length < 8 || form.processing}>Change password</Button>
+	<Button type="submit" variant="outline" disabled={mismatch || next.length < 8 || form.processing}>Change password</Button>
 	{#if mismatch}<p role="alert" class="text-destructive text-sm sm:col-span-4">Passwords do not match.</p>{/if}
 	<FormError errors={form.errors} class="sm:col-span-4" />
 </form>
