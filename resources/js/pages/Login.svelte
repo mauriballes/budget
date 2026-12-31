@@ -9,6 +9,7 @@
 	import { Toaster } from '#components/ui/sonner/index.js';
 	import * as Tabs from '#components/ui/tabs/index.js';
 
+	let { canRegister }: { canRegister: boolean } = $props();
 	const page = usePage();
 	let mode = $state<'login' | 'register'>('login');
 	const form = useForm({ email: '', password: '' });
@@ -30,12 +31,14 @@
 			<Card.Title><BrandLogo class="text-3xl" /></Card.Title>
 		</Card.Header>
 		<Card.Content>
-			<Tabs.Root bind:value={mode} class="mb-4">
-				<Tabs.List class="w-full">
-					<Tabs.Trigger value="login">Sign in</Tabs.Trigger>
-					<Tabs.Trigger value="register">Register</Tabs.Trigger>
-				</Tabs.List>
-			</Tabs.Root>
+			{#if canRegister}
+				<Tabs.Root bind:value={mode} class="mb-4">
+					<Tabs.List class="w-full">
+						<Tabs.Trigger value="login">Sign in</Tabs.Trigger>
+						<Tabs.Trigger value="register">Register</Tabs.Trigger>
+					</Tabs.List>
+				</Tabs.Root>
+			{/if}
 			<form class="flex flex-col gap-4" onsubmit={submit}>
 				<div class="grid gap-2">
 					<Label for="email">Email</Label>

@@ -23,6 +23,9 @@ func userJSON(u *auth.User) map[string]any {
 }
 
 func Register(r *web.Request) *web.Response {
+	if services.From(r).RegistrationDisabled {
+		return Fail(auth.ErrRegistrationDisabled)
+	}
 	body, bad := Bind[credentials](r)
 	if bad != nil {
 		return bad

@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -35,6 +36,25 @@ func TestGuestsAreSentToLogin(t *testing.T) {
 	for _, path := range []string{"/", "/inbox", "/accounts", "/settings", "/admin"} {
 		client.Get(path).AssertRedirect("/login")
 	}
+}
+
+func TestDisabledRegistrationRefusesNewAccountsButNotSignIn(t *testing.T) {
+	open := tests.New(t)
+	open.Get("/login").AssertOK().AssertProp("canRegister", true)
+	open.From("/login").Post("/register", url.Values{"email": {"new@example.com"}, "password": {"password1"}})
+	if _, err := auth.ByEmail(open.Context(), "new@example.com"); err != nil {
+		t.Fatalf("register while open: %v", err)
+	}
+
+	closed := tests.New(t, laraveltest.Env(map[string]string{"REGISTRATION_DISABLED": "true", "ADMIN_EMAIL": "new@example.com"}))
+	member(t, closed.Context(), "alice@example.com")
+	closed.Get("/login").AssertOK().AssertProp("canRegister", false)
+	closed.From("/login").Post("/register", url.Values{"email": {"new@example.com"}, "password": {"password1"}}).AssertInvalidMessage("email", "registration is closed")
+	closed.PostJSON("/v1/auth/register", map[string]string{"email": "new@example.com", "password": "password1"}).AssertStatus(403)
+	if _, err := auth.ByEmail(closed.Context(), "new@example.com"); !errors.Is(err, auth.ErrNotFound) {
+		t.Fatalf("register while closed: %v, want no account", err)
+	}
+	closed.From("/login").Post("/login", url.Values{"email": {"alice@example.com"}, "password": {"password1"}}).AssertRedirect("/")
 }
 
 func TestRedirectsKeepHTTPSOnlyBehindTrustedProxies(t *testing.T) {

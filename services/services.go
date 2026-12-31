@@ -11,9 +11,10 @@ import (
 )
 
 type Services struct {
-	AdminEmail string
-	Classifier jev.Classifier
-	YNAB       *ynab.Client
+	AdminEmail           string
+	RegistrationDisabled bool
+	Classifier           jev.Classifier
+	YNAB                 *ynab.Client
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -27,9 +28,10 @@ func New(env *config.Env, app *laravel.App) Services {
 		classifier = c
 	}
 	return Services{
-		AdminEmail: env.String("ADMIN_EMAIL", ""),
-		Classifier: classifier,
-		YNAB:       ynab.NewClient(env.String("YNAB_PAT", "")),
+		AdminEmail:           env.String("ADMIN_EMAIL", ""),
+		RegistrationDisabled: env.Bool("REGISTRATION_DISABLED", false),
+		Classifier:           classifier,
+		YNAB:                 ynab.NewClient(env.String("YNAB_PAT", "")),
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"app/internal/auth"
 	"app/models"
+	"app/services"
 )
 
 type Login struct {
@@ -26,7 +27,7 @@ func (f *Login) Rules() validation.Rules {
 }
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("Login")
+	return inertia.Render("Login", inertia.Props{"canRegister": !services.From(r).RegistrationDisabled})
 }
 
 func Store(r *web.Request) *web.Response {

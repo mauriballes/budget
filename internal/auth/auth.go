@@ -16,13 +16,14 @@ import (
 )
 
 var (
-	ErrNotFound     = errors.New("not found")
-	ErrUnauthorized = errors.New("unauthorized")
-	ErrForbidden    = errors.New("forbidden")
-	ErrPending      = errors.New("pending approval")
-	ErrRejected     = errors.New("rejected")
-	ErrEmailTaken   = errors.New("email taken")
-	ErrInvalidLogin = errors.New("invalid email or password")
+	ErrNotFound             = errors.New("not found")
+	ErrUnauthorized         = errors.New("unauthorized")
+	ErrForbidden            = errors.New("forbidden")
+	ErrPending              = errors.New("pending approval")
+	ErrRejected             = errors.New("rejected")
+	ErrEmailTaken           = errors.New("email taken")
+	ErrRegistrationDisabled = errors.New("registration is closed")
+	ErrInvalidLogin         = errors.New("invalid email or password")
 )
 
 const (

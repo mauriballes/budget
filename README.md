@@ -51,6 +51,8 @@ MCP clients (Puck) use `POST /mcp` with the same bearer token: stateless Streama
 
 `.github/workflows/deploy.yml` tests, builds the image with `crane`, and deploys, all on the self-hosted runner on Danma (`docs/adr/0009-deploy-on-danma.md`). On the VPS, `add-app.sh --name budget --domain … --port … --image ghcr.io/<owner>/budget:latest`. Secret: `DEPLOY_SSH_KEY`. Runtime env: `ADMIN_EMAIL`, `SESSION_SECRET`, `TYPESAFE_API_KEY` (the image sets `PORT=8080` and `DATA_DIR=/data`). Optional: `APP_URL=https://<domain>` to reject requests for other hosts, `TRUSTED_PROXIES=*` when the container is reachable only through the reverse proxy (so redirects and cookies follow its `X-Forwarded-Proto: https`), and `APP_KEY` (`base64:` + 32 random bytes) to stop deriving the encryption key from `SESSION_SECRET`.
 
+`REGISTRATION_DISABLED=true` closes registration: the login page drops its Register tab, and both register routes refuse new accounts, the admin's included, so register the admin first. Existing accounts keep working, and pending ones can still be approved. Remove it and restart to open registration again.
+
 The container runs `/app serve-migrated`: it applies pending migrations, then serves. The first Laravel deploy adopts the existing database in place (see `docs/adr/0008-laravel-go.md`); everyone signs in once, and agent tokens keep working.
 
 ## Moving in from YNAB

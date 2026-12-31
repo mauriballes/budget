@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/handlers/pages"
 	"app/handlers/sessions"
 	"app/internal/auth"
 	"app/services"
@@ -17,6 +18,9 @@ type Register struct {
 }
 
 func Store(r *web.Request) *web.Response {
+	if services.From(r).RegistrationDisabled {
+		return pages.Invalid("email", auth.ErrRegistrationDisabled)
+	}
 	form, err := r.Bind[Register]()
 	if err != nil {
 		return web.Fail(err)
