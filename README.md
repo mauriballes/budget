@@ -1,83 +1,54 @@
-# Budget
+<p align="center">
+  <img src="public/favicon.svg" alt="" width="88">
+</p>
 
-YNAB-style envelopes for BOB and USD. Agents write notes through an HTTP door; Jev classifies; you confirm and cover on the plan.
+<h1 align="center">Budget</h1>
 
-Watch the 80-second video: [English](docs/videos/budget-en.mp4) · [Español](docs/videos/budget-es.mp4). Questions or a demo: [budget@mauriballes.com](mailto:budget@mauriballes.com).
+<p align="center"><strong>Know what's left before you spend.</strong></p>
 
-See [docs/superpowers/specs/2026-11-11-budget-design.md](docs/superpowers/specs/2026-11-11-budget-design.md).
+<p align="center">
+  Watch the 80-second video: <a href="docs/videos/budget-en.mp4">English</a> · <a href="docs/videos/budget-es.mp4">Español</a><br>
+  <a href="mailto:budget@mauriballes.com">Ask us for a demo</a>
+</p>
 
-## Run locally
+![The monthly plan, with the money left in each category in bolivianos and dollars](docs/images/plan.png)
 
-Go 1.27.4 and Node 22. Built on [Laravel Go](https://laravel.com/go) with Inertia + Svelte.
+You get paid. Two weeks later, you check your balance before you buy lunch. Budget gives every boliviano and every dollar a job on payday, so you always know what's left for groceries, transport, and fun.
 
-```bash
-npm install && npm run build
-export ADMIN_EMAIL=you@example.com
-export SESSION_SECRET=dev
-export TYPESAFE_API_KEY=  # optional; drafts still work without Jev
-export DATA_DIR=./data
-export PORT=8080
-go run . migrate --force && go run .
-```
+## Bolivianos and dollars, side by side
 
-Dev: run Go as above and `npm run dev` in another terminal; pages load assets from Vite while it runs. E2E: `npx playwright install chromium && npm run test:e2e`.
+Keep both currencies in one plan. Each has its own accounts, categories, and total, and they never mix. When the exchange rate moves, your plan doesn't.
 
-Contributors and agents: see `AGENTS.md` and `resources/js/AGENTS.md`.
+## Tell your assistant what you spent
 
-## Door
+Connect your AI assistant and send it a note like "Lunch with Luis 65 bs". It lands in your inbox, usually with a category already suggested. You check it and confirm it. Until you do, it doesn't touch your budget.
 
-```
-POST /v1/notes
-Authorization: Bearer bgt_…
-Content-Type: application/json
+![A lunch note waiting to be confirmed, with its category suggested](docs/images/confirm.png)
 
-{"text": "almuerzo 40 bs"}
-```
+## Went over? Fix it on the spot
 
-Create a token in Settings after sign-in. It works only in the budget that is open when you create it. Confirm drafts in Inbox.
+Budget tells you as soon as a category runs out. Pick another one with money to spare, cover the gap, and you're back on plan.
 
-A token has one of two permissions:
+![Covering an overspent category with money from another one](docs/images/picked.png)
 
-- `notes` (the default, and every token created before permissions existed): `POST /v1/notes`, `/mcp`, and `GET /v1/me`.
-- `full`: also the ledger under `/v1`, such as `GET /v1/plan`, `POST /v1/transactions`, `PATCH` and `DELETE /v1/transactions/{id}`, `POST /v1/assign`, and `POST /v1/drafts/{id}/confirm`. These write straight to the ledger, so the agent must ask you first.
+## See what's coming
 
-No token can manage tokens, users, or your password. A request the token is not allowed to make gets a `403`. To change a token's permission, create a new one and revoke the old one.
+Set an amount and a due day for rent or electricity, and Budget shows what still needs money in the next seven days. Saving for a trip? Give it an amount and a date, and Budget works out how much to set aside each month.
 
-`PATCH /v1/transactions/{id}` changes only the fields you send. Transfers, reconciliations, and transactions in closed accounts can't be edited or deleted.
+## One for home, one for the shop
 
-The note may have no amount ("desayuno con queso y una coca"): Jev still picks a category and you type the amount on confirm. The `201` response is the draft plus `category` (null when Jev had no answer): its `available` this month, `available_after` this spend, `empty`, `ready_to_assign` in its currency, and a `notice` sentence an agent can repeat to you, such as "Draft saved under Comida, but it has no money this month (0.00 BOB). You can assign from Ready to Assign (1169.10 BOB) when you confirm."
+Keep a separate budget for each part of your life and switch between them in seconds. Share one with your partner or your team, and choose whether each person can view or edit; they need an account too. If you delete a budget by mistake, you have 30 days to bring it back.
 
-MCP clients (Puck) use `POST /mcp` with the same bearer token: stateless Streamable HTTP, tools `add_note` (same as the notes door), `list_categories` (`empty_only`, `currency`), and `ready_to_assign`. Through MCP, agents can save drafts and read balances, never post or move money, whatever the token's permission. In Amp, add it as a remote MCP server with bearer auth.
+![A separate budget for a shop, with stock, rent, wages, and packaging](docs/images/shop.png)
 
-## Sharing a budget
+## Try it
 
-In Settings, the owner enters an email, picks view or edit, and sends the link it creates. The link works once, only for that email, for 7 days. That email must already have an approved account. See `docs/adr/0011-sharing-budgets.md`.
+Budget works in the browser on your computer and phone, and you can add it to your iPhone's Home Screen. The app is in English.
 
-## Danma
+Write to **[budget@mauriballes.com](mailto:budget@mauriballes.com)** for a demo or an account.
 
-`.github/workflows/deploy.yml` tests, builds the image with `crane`, and deploys, all on the self-hosted runner on Danma (`docs/adr/0009-deploy-on-danma.md`). On the VPS, `add-app.sh --name budget --domain … --port … --image ghcr.io/<owner>/budget:latest`. Secret: `DEPLOY_SSH_KEY`. Runtime env: `ADMIN_EMAIL`, `SESSION_SECRET`, `TYPESAFE_API_KEY` (the image sets `PORT=8080` and `DATA_DIR=/data`). Optional: `APP_URL=https://<domain>` to reject requests for other hosts, `TRUSTED_PROXIES=*` when the container is reachable only through the reverse proxy (so redirects and cookies follow its `X-Forwarded-Proto: https`), and `APP_KEY` (`base64:` + 32 random bytes) to stop deriving the encryption key from `SESSION_SECRET`.
+---
 
-`REGISTRATION_DISABLED=true` closes registration: the login page drops its Register tab, and both register routes refuse new accounts, the admin's included, so register the admin first. Existing accounts keep working, and pending ones can still be approved. Remove it and restart to open registration again.
+The screenshots show invented data. Developers: see [how to run, connect to, and deploy Budget](docs/development.md).
 
-The container runs `/app serve-migrated`: it applies pending migrations, then serves. The first Laravel deploy adopts the existing database in place (see `docs/adr/0008-laravel-go.md`); everyone signs in once, and agent tokens keep working.
-
-## Moving in from YNAB
-
-One-time import of YNAB plans (one per currency, BOB or USD) into an approved user's first budget, which must have no accounts or categories yet. The token comes only from `YNAB_PAT`. The import runs in one transaction, checks every account balance, every category's available per month, and Ready to Assign against YNAB, and rolls back on any difference. On Danma, inside the container:
-
-```bash
-export YNAB_PAT=...   # YNAB > Account Settings > Developer Settings
-podman exec -e YNAB_PAT budget /app import-ynab you@example.com                                  # list plans
-podman exec -e YNAB_PAT budget /app import-ynab you@example.com --plan <bob-id> --plan <usd-id> --dry-run
-podman exec -e YNAB_PAT budget /app import-ynab you@example.com --plan <bob-id> --plan <usd-id>
-```
-
-Tracking (off-budget) accounts are skipped. Credit cards and split transactions abort the import.
-
-## Reset a password
-
-On Danma, inside the container. The new password is the first line of stdin; every session of that user is signed out, agent tokens keep working.
-
-```bash
-podman exec -i budget /app reset-password you@example.com
-```
+Budget is open source under the [MIT License](LICENSE).
