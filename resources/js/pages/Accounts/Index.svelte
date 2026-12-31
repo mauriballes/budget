@@ -13,7 +13,7 @@
 	const open = $derived(accounts.filter((a) => !a.closed));
 	const canTransfer = $derived(open.some((a, i) => open.some((b, j) => j !== i && b.currency === a.currency)));
 
-	let adding = $state(untrack(() => shared.accounts.length === 0));
+	let adding = $state(untrack(() => shared.canEdit && shared.accounts.length === 0));
 
 	function openAccount(e: MouseEvent, id: number) {
 		if (!(e.target as Element).closest('a')) router.visit(`/accounts/${id}`);
@@ -25,7 +25,7 @@
 <div class="flex flex-col gap-6">
 	<div class="flex items-center justify-between gap-2">
 		<h2 class="text-xl font-semibold">Accounts</h2>
-		{#if accounts.length}
+		{#if shared.canEdit && accounts.length}
 			<Button variant="outline" size="sm" aria-expanded={adding} onclick={() => (adding = !adding)}>
 				{adding ? 'Close' : 'New account'}
 			</Button>
@@ -61,10 +61,10 @@
 			</Table.Root>
 		</div>
 	{:else}
-		<p class="text-muted-foreground">No accounts yet. Add one above.</p>
+		<p class="text-muted-foreground">No accounts yet.{shared.canEdit ? ' Add one above.' : ''}</p>
 	{/if}
 
-	{#if canTransfer}
+	{#if shared.canEdit && canTransfer}
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Transfer</Card.Title>
@@ -72,7 +72,7 @@
 			</Card.Header>
 			<Card.Content><TransferForm /></Card.Content>
 		</Card.Root>
-	{:else if accounts.length}
+	{:else if shared.canEdit && accounts.length}
 		<p class="text-muted-foreground text-sm">Transfers appear once you have two accounts in the same currency.</p>
 	{/if}
 </div>

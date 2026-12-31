@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/internal/auth"
+	"app/internal/ledger"
 	"app/internal/ynab"
 	"app/services"
 )
@@ -30,7 +31,7 @@ func (p *planIDs) Set(id string) error { *p = append(*p, id); return nil }
 func (*ImportYNAB) Name() string { return "import-ynab" }
 
 func (*ImportYNAB) Description() string {
-	return "Import YNAB plans (one per currency) into an empty, approved user; YNAB_PAT holds the token"
+	return "Import YNAB plans (one per currency) into an approved user's empty first budget; YNAB_PAT holds the token"
 }
 
 func (i *ImportYNAB) Flags(flags *flag.FlagSet) {
@@ -76,7 +77,14 @@ func (i *ImportYNAB) Run(ctx context.Context, c *console.Console) error {
 		}
 		plans = append(plans, p)
 	}
-	rep, err := ynab.Import(ctx, u.ID, plans, time.Now(), i.dryRun)
+	budget, err := ledger.FirstBudget(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	if budget.Access != ledger.AccessOwner {
+		return fmt.Errorf("user %q has no budget of their own; create one first", email)
+	}
+	rep, err := ynab.Import(ctx, budget.ID, plans, time.Now(), i.dryRun)
 	if rep != nil {
 		printReport(c, rep, err)
 	}

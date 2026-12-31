@@ -16,35 +16,35 @@ type Plan struct {
 	Groups        []Group         `json:"groups"`
 }
 
-func MonthPlan(ctx context.Context, userID int64, month string) (*Plan, error) {
+func MonthPlan(ctx context.Context, budgetID int64, month string) (*Plan, error) {
 	if !validMonth(month) {
 		return nil, fmt.Errorf("month must be YYYY-MM")
 	}
-	groups, err := groups(ctx, userID)
+	groups, err := groups(ctx, budgetID)
 	if err != nil {
 		return nil, err
 	}
 	rta := map[string]int64{"BOB": 0, "USD": 0}
-	if err := rtaInto(ctx, userID, rta); err != nil {
+	if err := rtaInto(ctx, budgetID, rta); err != nil {
 		return nil, err
 	}
 	for gi := range groups {
 		for ci := range groups[gi].Categories {
 			c := &groups[gi].Categories[ci]
 			c.DueDate = dueDate(month, c.DueDay)
-			c.Assigned, err = assignedInMonth(ctx, userID, c.ID, month)
+			c.Assigned, err = assignedInMonth(ctx, budgetID, c.ID, month)
 			if err != nil {
 				return nil, err
 			}
-			c.Activity, err = activityInMonth(ctx, userID, c.ID, month)
+			c.Activity, err = activityInMonth(ctx, budgetID, c.ID, month)
 			if err != nil {
 				return nil, err
 			}
-			c.Available, err = categoryAvailable(ctx, userID, c.ID, month)
+			c.Available, err = categoryAvailable(ctx, budgetID, c.ID, month)
 			if err != nil {
 				return nil, err
 			}
-			c.GoalProgress, err = goalProgress(ctx, userID, c, month)
+			c.GoalProgress, err = goalProgress(ctx, budgetID, c, month)
 			if err != nil {
 				return nil, err
 			}
@@ -61,8 +61,8 @@ func MonthPlan(ctx context.Context, userID int64, month string) (*Plan, error) {
 	return plan, nil
 }
 
-func groups(ctx context.Context, userID int64) ([]Group, error) {
-	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, name FROM category_groups WHERE user_id = ? ORDER BY sort, id`, userID)
+func groups(ctx context.Context, budgetID int64) ([]Group, error) {
+	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, name FROM category_groups WHERE budget_id = ? ORDER BY sort, id`, budgetID)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func groups(ctx context.Context, userID int64) ([]Group, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	cats, err := ListCategories(ctx, userID)
+	cats, err := ListCategories(ctx, budgetID)
 	if err != nil {
 		return nil, err
 	}
@@ -98,11 +98,11 @@ func groups(ctx context.Context, userID int64) ([]Group, error) {
 	return groups, nil
 }
 
-func rtaInto(ctx context.Context, userID int64, rta map[string]int64) error {
+func rtaInto(ctx context.Context, budgetID int64, rta map[string]int64) error {
 	rows, err := db.From(ctx).QueryContext(ctx,
 		`SELECT currency, COALESCE(SUM(amount), 0) FROM transactions
-		 WHERE user_id = ? AND category_id IS NULL AND kind != 'transfer'
-		 GROUP BY currency`, userID,
+		 WHERE budget_id = ? AND category_id IS NULL AND kind != 'transfer'
+		 GROUP BY currency`, budgetID,
 	)
 	if err != nil {
 		return err
@@ -122,7 +122,7 @@ func rtaInto(ctx context.Context, userID int64, rta map[string]int64) error {
 	rows2, err := db.From(ctx).QueryContext(ctx,
 		`SELECT c.currency, COALESCE(SUM(a.amount), 0)
 		 FROM assignments a JOIN categories c ON c.id = a.category_id
-		 WHERE a.user_id = ? GROUP BY c.currency`, userID,
+		 WHERE a.budget_id = ? GROUP BY c.currency`, budgetID,
 	)
 	if err != nil {
 		return err
@@ -139,72 +139,72 @@ func rtaInto(ctx context.Context, userID int64, rta map[string]int64) error {
 	return rows2.Err()
 }
 
-func assignedInMonth(ctx context.Context, userID, categoryID int64, month string) (int64, error) {
+func assignedInMonth(ctx context.Context, budgetID, categoryID int64, month string) (int64, error) {
 	var n sql.NullInt64
 	err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM assignments WHERE user_id = ? AND category_id = ? AND month = ?`,
-		userID, categoryID, month,
+		`SELECT COALESCE(SUM(amount), 0) FROM assignments WHERE budget_id = ? AND category_id = ? AND month = ?`,
+		budgetID, categoryID, month,
 	).Scan(&n)
 	return n.Int64, err
 }
 
-func assignedThrough(ctx context.Context, userID, categoryID int64, month string) (int64, error) {
+func assignedThrough(ctx context.Context, budgetID, categoryID int64, month string) (int64, error) {
 	var n int64
 	err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM assignments WHERE user_id = ? AND category_id = ? AND month <= ?`,
-		userID, categoryID, month,
+		`SELECT COALESCE(SUM(amount), 0) FROM assignments WHERE budget_id = ? AND category_id = ? AND month <= ?`,
+		budgetID, categoryID, month,
 	).Scan(&n)
 	return n, err
 }
 
-func activityInMonth(ctx context.Context, userID, categoryID int64, month string) (int64, error) {
+func activityInMonth(ctx context.Context, budgetID, categoryID int64, month string) (int64, error) {
 	var n sql.NullInt64
 	err := db.From(ctx).QueryRowContext(ctx,
 		`SELECT COALESCE(SUM(amount), 0) FROM transactions
-		 WHERE user_id = ? AND category_id = ? AND date >= ? AND date <= ?`,
-		userID, categoryID, month+"-01", monthEnd(month),
+		 WHERE budget_id = ? AND category_id = ? AND date >= ? AND date <= ?`,
+		budgetID, categoryID, month+"-01", monthEnd(month),
 	).Scan(&n)
 	return n.Int64, err
 }
 
-func categoryAvailable(ctx context.Context, userID, categoryID int64, month string) (int64, error) {
+func categoryAvailable(ctx context.Context, budgetID, categoryID int64, month string) (int64, error) {
 	end := monthEnd(month)
-	assigned, err := assignedThrough(ctx, userID, categoryID, month)
+	assigned, err := assignedThrough(ctx, budgetID, categoryID, month)
 	if err != nil {
 		return 0, err
 	}
 	var activity sql.NullInt64
 	if err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND category_id = ? AND date <= ?`,
-		userID, categoryID, end,
+		`SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE budget_id = ? AND category_id = ? AND date <= ?`,
+		budgetID, categoryID, end,
 	).Scan(&activity); err != nil {
 		return 0, err
 	}
 	return assigned + activity.Int64, nil
 }
 
-func CategoryAvailable(ctx context.Context, userID, categoryID int64, month string) (int64, error) {
-	if _, err := GetCategory(ctx, userID, categoryID); err != nil {
+func CategoryAvailable(ctx context.Context, budgetID, categoryID int64, month string) (int64, error) {
+	if _, err := GetCategory(ctx, budgetID, categoryID); err != nil {
 		return 0, err
 	}
-	return categoryAvailable(ctx, userID, categoryID, month)
+	return categoryAvailable(ctx, budgetID, categoryID, month)
 }
 
-func ReadyToAssign(ctx context.Context, userID int64, currency string) (int64, error) {
+func ReadyToAssign(ctx context.Context, budgetID int64, currency string) (int64, error) {
 	rta := map[string]int64{}
-	if err := rtaInto(ctx, userID, rta); err != nil {
+	if err := rtaInto(ctx, budgetID, rta); err != nil {
 		return 0, err
 	}
 	return rta[currency], nil
 }
 
-func TopPayees(ctx context.Context, userID int64, n int) (map[int64][]string, error) {
+func TopPayees(ctx context.Context, budgetID int64, n int) (map[int64][]string, error) {
 	rows, err := db.From(ctx).QueryContext(ctx,
 		`SELECT category_id, ex FROM (
 		   SELECT category_id, date, COALESCE(NULLIF(TRIM(payee), ''), TRIM(memo)) AS ex FROM transactions
-		   WHERE user_id = ? AND category_id IS NOT NULL AND kind != 'transfer'
+		   WHERE budget_id = ? AND category_id IS NOT NULL AND kind != 'transfer'
 		 ) WHERE ex != ''
-		 GROUP BY category_id, ex ORDER BY category_id, COUNT(*) DESC, MAX(date) DESC`, userID,
+		 GROUP BY category_id, ex ORDER BY category_id, COUNT(*) DESC, MAX(date) DESC`, budgetID,
 	)
 	if err != nil {
 		return nil, err

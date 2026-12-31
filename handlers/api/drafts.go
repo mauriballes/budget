@@ -21,7 +21,7 @@ func CreateNote(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	res, err := actions.AddNote(r, userID(r), body.Text, body.AccountID, body.Currency)
+	res, err := actions.AddNote(r, budgetID(r), body.Text, body.AccountID, body.Currency)
 	if err != nil {
 		return Fail(err)
 	}
@@ -29,7 +29,7 @@ func CreateNote(r *web.Request) *web.Response {
 }
 
 func ListDrafts(r *web.Request) *web.Response {
-	ds, err := ledger.ListDrafts(r, userID(r))
+	ds, err := ledger.ListDrafts(r, budgetID(r))
 	if err != nil {
 		return Fail(err)
 	}
@@ -49,7 +49,7 @@ func ConfirmDraft(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	res, err := ledger.ConfirmDraft(r, userID(r), pathID(r), body.AccountID, body.CategoryID, body.Amount, body.Date, body.Payee, body.Memo, body.CoverFromCategoryID)
+	res, err := ledger.ConfirmDraft(r, budgetID(r), pathID(r), body.AccountID, body.CategoryID, body.Amount, body.Date, body.Payee, body.Memo, body.CoverFromCategoryID)
 	if err != nil {
 		return Fail(err)
 	}
@@ -57,7 +57,7 @@ func ConfirmDraft(r *web.Request) *web.Response {
 }
 
 func DeleteDraft(r *web.Request) *web.Response {
-	if err := ledger.DeleteDraft(r, userID(r), pathID(r)); err != nil {
+	if err := ledger.DeleteDraft(r, budgetID(r), pathID(r)); err != nil {
 		return Fail(err)
 	}
 	return web.NoContent()
@@ -79,5 +79,5 @@ func SuggestCategory(r *web.Request) *web.Response {
 		return Fail(fmt.Errorf("text is required"))
 	}
 	c := string(cur)
-	return JSON(http.StatusOK, map[string]*int64{"category_id": actions.Suggest(r, userID(r), body.Text, &c)})
+	return JSON(http.StatusOK, map[string]*int64{"category_id": actions.Suggest(r, budgetID(r), body.Text, &c)})
 }

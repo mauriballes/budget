@@ -62,6 +62,10 @@ func pathID(r *web.Request) int64 {
 	return id
 }
 
+func budgetID(r *web.Request) int64 {
+	return models.CurrentBudget(r).ID
+}
+
 func userID(r *web.Request) int64 {
 	return models.CurrentUser(r).ID
 }

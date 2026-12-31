@@ -22,7 +22,7 @@ func CreateToken(r *web.Request) *web.Response {
 	if body.Permission == "" {
 		body.Permission = auth.PermissionNotes
 	}
-	plain, prefix, err := auth.CreateToken(r, userID(r), body.Name, body.Permission)
+	plain, prefix, err := auth.CreateToken(r, userID(r), budgetID(r), body.Name, body.Permission)
 	if err != nil {
 		return Fail(err)
 	}

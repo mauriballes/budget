@@ -37,12 +37,8 @@ func Store(r *web.Request) *web.Response {
 	}
 	u, err := auth.Authenticate(r, form.Email, form.Password)
 	switch {
-	case errors.Is(err, auth.ErrInvalidLogin):
-		return web.Invalid("email", "Wrong email or password.")
-	case errors.Is(err, auth.ErrPending):
-		return web.Invalid("email", "An admin has not approved your account yet.")
-	case errors.Is(err, auth.ErrRejected):
-		return web.Invalid("email", "An admin rejected your account.")
+	case errors.Is(err, auth.ErrInvalidLogin), errors.Is(err, auth.ErrPending), errors.Is(err, auth.ErrRejected):
+		return web.Invalid("email", Refusal(err))
 	case err != nil:
 		return web.Fail(err)
 	}
@@ -50,6 +46,18 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return lauth.RedirectIntended("/")
+}
+
+func Refusal(err error) string {
+	switch {
+	case errors.Is(err, auth.ErrInvalidLogin):
+		return "Wrong email or password."
+	case errors.Is(err, auth.ErrPending):
+		return "An admin has not approved your account yet."
+	case errors.Is(err, auth.ErrRejected):
+		return "An admin rejected your account."
+	}
+	return err.Error()
 }
 
 func Destroy(r *web.Request) *web.Response {

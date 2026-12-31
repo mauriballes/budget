@@ -33,16 +33,16 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	uid := pages.UserID(r)
-	res, err := ledger.ConfirmDraft(r, uid, id, form.AccountID, form.CategoryID, form.Amount, form.Date, "", "", nil)
+	bid := pages.BudgetID(r)
+	res, err := ledger.ConfirmDraft(r, bid, id, form.AccountID, form.CategoryID, form.Amount, form.Date, "", "", nil)
 	if err != nil {
 		return pages.Invalid("confirm", err)
 	}
 	confirmed := Confirmed{ConfirmResult: res, Month: res.Transaction.Date[:7]}
-	if c, err := ledger.GetCategory(r, uid, form.CategoryID); err == nil {
+	if c, err := ledger.GetCategory(r, bid, form.CategoryID); err == nil {
 		confirmed.CategoryName = c.Name
 	}
-	if a, err := ledger.GetAccount(r, uid, form.AccountID); err == nil {
+	if a, err := ledger.GetAccount(r, bid, form.AccountID); err == nil {
 		confirmed.AccountName = a.Name
 	}
 	inertia.Flash(r, "confirmed", confirmed)

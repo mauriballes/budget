@@ -13,7 +13,7 @@ import (
 )
 
 func ListCategories(r *web.Request) *web.Response {
-	cats, err := ledger.ListCategories(r, userID(r))
+	cats, err := ledger.ListCategories(r, budgetID(r))
 	if err != nil {
 		return Fail(err)
 	}
@@ -27,7 +27,7 @@ func CreateGroup(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	g, err := ledger.CreateGroup(r, userID(r), body.Name)
+	g, err := ledger.CreateGroup(r, budgetID(r), body.Name)
 	if err != nil {
 		return Fail(err)
 	}
@@ -41,7 +41,7 @@ func RenameGroup(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	g, err := ledger.RenameGroup(r, userID(r), pathID(r), body.Name)
+	g, err := ledger.RenameGroup(r, budgetID(r), pathID(r), body.Name)
 	if err != nil {
 		return Fail(err)
 	}
@@ -57,7 +57,7 @@ func CreateCategory(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	c, err := ledger.CreateCategory(r, userID(r), body.GroupID, body.Name, body.Currency)
+	c, err := ledger.CreateCategory(r, budgetID(r), body.GroupID, body.Name, body.Currency)
 	if err != nil {
 		return Fail(err)
 	}
@@ -77,10 +77,10 @@ func UpdateCategory(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	uid, id := userID(r), pathID(r)
+	bid, id := budgetID(r), pathID(r)
 	var c *ledger.Category
 	err := db.Transaction(r, func(ctx context.Context) error {
-		current, err := ledger.GetCategory(ctx, uid, id)
+		current, err := ledger.GetCategory(ctx, bid, id)
 		if err != nil {
 			return err
 		}
@@ -115,16 +115,16 @@ func UpdateCategory(r *web.Request) *web.Response {
 			edit.GoalDate = *body.GoalDate
 		}
 		if edit != before {
-			if _, err := ledger.UpdateCategory(ctx, uid, id, edit); err != nil {
+			if _, err := ledger.UpdateCategory(ctx, bid, id, edit); err != nil {
 				return err
 			}
 		}
 		if body.Hidden != nil {
-			if err := ledger.SetCategoryHidden(ctx, uid, id, *body.Hidden); err != nil {
+			if err := ledger.SetCategoryHidden(ctx, bid, id, *body.Hidden); err != nil {
 				return err
 			}
 		}
-		c, err = ledger.GetCategory(ctx, uid, id)
+		c, err = ledger.GetCategory(ctx, bid, id)
 		return err
 	})
 	if err != nil {
@@ -142,7 +142,7 @@ func Assign(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	if err := ledger.Assign(r, userID(r), body.CategoryID, body.Month, body.Amount); err != nil {
+	if err := ledger.Assign(r, budgetID(r), body.CategoryID, body.Month, body.Amount); err != nil {
 		return Fail(err)
 	}
 	return JSON(http.StatusOK, map[string]string{"ok": "true"})
@@ -158,7 +158,7 @@ func Cover(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	if err := ledger.Cover(r, userID(r), body.FromCategoryID, body.ToCategoryID, body.Month, body.Amount); err != nil {
+	if err := ledger.Cover(r, budgetID(r), body.FromCategoryID, body.ToCategoryID, body.Month, body.Amount); err != nil {
 		return Fail(err)
 	}
 	return JSON(http.StatusOK, map[string]string{"ok": "true"})
@@ -169,7 +169,7 @@ func Plan(r *web.Request) *web.Response {
 	if month == "" {
 		month = time.Now().In(actions.LaPaz()).Format("2006-01")
 	}
-	p, err := ledger.MonthPlan(r, userID(r), month)
+	p, err := ledger.MonthPlan(r, budgetID(r), month)
 	if err != nil {
 		return Fail(err)
 	}

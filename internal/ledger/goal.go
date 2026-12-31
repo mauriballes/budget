@@ -20,24 +20,24 @@ type goalStart struct {
 	assignedBefore int64
 }
 
-func startGoal(ctx context.Context, userID, categoryID int64, month string) (goalStart, error) {
-	available, err := categoryAvailable(ctx, userID, categoryID, month)
+func startGoal(ctx context.Context, budgetID, categoryID int64, month string) (goalStart, error) {
+	available, err := categoryAvailable(ctx, budgetID, categoryID, month)
 	if err != nil {
 		return goalStart{}, err
 	}
-	assigned, err := assignedThrough(ctx, userID, categoryID, month)
+	assigned, err := assignedThrough(ctx, budgetID, categoryID, month)
 	if err != nil {
 		return goalStart{}, err
 	}
-	inMonth, err := assignedInMonth(ctx, userID, categoryID, month)
+	inMonth, err := assignedInMonth(ctx, budgetID, categoryID, month)
 	return goalStart{month: month, activityBefore: available - assigned, assignedBefore: inMonth}, err
 }
 
-func goalProgress(ctx context.Context, userID int64, c *Category, month string) (*GoalProgress, error) {
+func goalProgress(ctx context.Context, budgetID int64, c *Category, month string) (*GoalProgress, error) {
 	if c.Goal == 0 || month < c.goalStart.month {
 		return nil, nil
 	}
-	assigned, err := assignedThrough(ctx, userID, c.ID, month)
+	assigned, err := assignedThrough(ctx, budgetID, c.ID, month)
 	if err != nil {
 		return nil, err
 	}

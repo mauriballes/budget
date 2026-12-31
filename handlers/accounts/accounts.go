@@ -31,19 +31,19 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	uid := pages.UserID(r)
-	account, err := ledger.GetAccount(r, uid, id)
+	bid := pages.BudgetID(r)
+	account, err := ledger.GetAccount(r, bid, id)
 	if errors.Is(err, ledger.ErrNotFound) {
 		return pages.NotFound("Account not found.")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	transactions, err := pages.OrEmpty(ledger.ListTransactions(r, uid, id))
+	transactions, err := pages.OrEmpty(ledger.ListTransactions(r, bid, id))
 	if err != nil {
 		return web.Fail(err)
 	}
-	categories, err := pages.OrEmpty(ledger.ListCategories(r, uid))
+	categories, err := pages.OrEmpty(ledger.ListCategories(r, bid))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -55,7 +55,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := ledger.CreateAccount(r, pages.UserID(r), form.Name, form.Type, form.Currency, form.StartingBalance, form.Date); err != nil {
+	if _, err := ledger.CreateAccount(r, pages.BudgetID(r), form.Name, form.Type, form.Currency, form.StartingBalance, form.Date); err != nil {
 		return pages.Invalid("name", err)
 	}
 	pages.Toast(r, "Added %s", form.Name)
@@ -71,7 +71,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := ledger.SetAccountClosed(r, pages.UserID(r), id, form.Closed); err != nil {
+	if _, err := ledger.SetAccountClosed(r, pages.BudgetID(r), id, form.Closed); err != nil {
 		return pages.Invalid("closed", err)
 	}
 	return web.Back()

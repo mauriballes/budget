@@ -1,9 +1,11 @@
 import { usePage } from '@inertiajs/svelte';
-import type { Account, Balance, Currency, User } from '#lib/types.js';
+import type { Account, Balance, Budget, Currency, User } from '#lib/types.js';
 
 type Shared = {
 	auth: { user: User | null };
 	month: string;
+	budget?: Budget;
+	budgets?: Budget[];
 	accounts?: Account[];
 	readyToAssign?: Balance[];
 	inboxCount?: number;
@@ -20,6 +22,15 @@ export const shared = {
 	},
 	get month() {
 		return this.props.month;
+	},
+	get budget() {
+		return this.props.budget;
+	},
+	get canEdit() {
+		return !!this.budget && this.budget.access !== 'view';
+	},
+	get budgets() {
+		return this.props.budgets ?? [];
 	},
 	get accounts() {
 		return this.props.accounts ?? [];

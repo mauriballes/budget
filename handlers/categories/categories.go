@@ -28,7 +28,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := ledger.CreateCategory(r, pages.UserID(r), form.GroupID, form.Name, form.Currency); err != nil {
+	if _, err := ledger.CreateCategory(r, pages.BudgetID(r), form.GroupID, form.Name, form.Currency); err != nil {
 		return pages.Invalid("name", err)
 	}
 	pages.Toast(r, "Added %s", form.Name)
@@ -44,9 +44,9 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	uid := pages.UserID(r)
+	bid := pages.BudgetID(r)
 	if form.Hidden != nil {
-		if err := ledger.SetCategoryHidden(r, uid, id, *form.Hidden); err != nil {
+		if err := ledger.SetCategoryHidden(r, bid, id, *form.Hidden); err != nil {
 			return pages.Invalid("hidden", err)
 		}
 		return web.Back()
@@ -56,7 +56,7 @@ func Update(r *web.Request) *web.Response {
 		Target: form.Target, DueDay: form.DueDay,
 		Goal: form.Goal, GoalDate: form.GoalDate,
 	}
-	if _, err := ledger.UpdateCategory(r, uid, id, edit); err != nil {
+	if _, err := ledger.UpdateCategory(r, bid, id, edit); err != nil {
 		return pages.Invalid("name", err)
 	}
 	return web.Back()

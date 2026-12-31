@@ -19,11 +19,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	uid := pages.UserID(r)
-	if err := ledger.Assign(r, uid, form.CategoryID, form.Month, form.Amount); err != nil {
+	bid := pages.BudgetID(r)
+	if err := ledger.Assign(r, bid, form.CategoryID, form.Month, form.Amount); err != nil {
 		return pages.Invalid("amount", err)
 	}
-	c, err := ledger.GetCategory(r, uid, form.CategoryID)
+	c, err := ledger.GetCategory(r, bid, form.CategoryID)
 	if err != nil {
 		return web.Fail(err)
 	}

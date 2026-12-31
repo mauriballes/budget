@@ -41,7 +41,7 @@ func Store(r *web.Request) *web.Response {
 	if len(req.ID) == 0 || req.Method == "" {
 		return web.NoContent().WithStatus(http.StatusAccepted)
 	}
-	result, rerr := mcpDispatch(ctx, models.CurrentUser(r).ID, req)
+	result, rerr := mcpDispatch(ctx, models.CurrentBudget(r).ID, req)
 	resp := map[string]any{"jsonrpc": "2.0", "id": req.ID}
 	if rerr != nil {
 		resp["error"] = rerr
@@ -51,7 +51,7 @@ func Store(r *web.Request) *web.Response {
 	return api.JSON(http.StatusOK, resp)
 }
 
-func mcpDispatch(ctx context.Context, userID int64, req rpcRequest) (any, *rpcError) {
+func mcpDispatch(ctx context.Context, budgetID int64, req rpcRequest) (any, *rpcError) {
 	switch req.Method {
 	case "initialize":
 		var p struct {
@@ -88,11 +88,11 @@ func mcpDispatch(ctx context.Context, userID int64, req rpcRequest) (any, *rpcEr
 		var err error
 		switch p.Name {
 		case "add_note":
-			text, data, err = toolAddNote(ctx, userID, p.Arguments)
+			text, data, err = toolAddNote(ctx, budgetID, p.Arguments)
 		case "list_categories":
-			text, data, err = toolListCategories(ctx, userID, p.Arguments)
+			text, data, err = toolListCategories(ctx, budgetID, p.Arguments)
 		case "ready_to_assign":
-			text, data, err = toolReadyToAssign(ctx, userID)
+			text, data, err = toolReadyToAssign(ctx, budgetID)
 		default:
 			return nil, &rpcError{-32602, "unknown tool: " + p.Name}
 		}
@@ -155,7 +155,7 @@ func strictArgs(raw json.RawMessage, v any) error {
 	return nil
 }
 
-func toolAddNote(ctx context.Context, userID int64, raw json.RawMessage) (string, any, error) {
+func toolAddNote(ctx context.Context, budgetID int64, raw json.RawMessage) (string, any, error) {
 	var a struct {
 		Text      string  `json:"text"`
 		Currency  *string `json:"currency"`
@@ -164,10 +164,13 @@ func toolAddNote(ctx context.Context, userID int64, raw json.RawMessage) (string
 	if err := strictArgs(raw, &a); err != nil {
 		return "", nil, err
 	}
+	if !models.CurrentBudget(ctx).CanEdit() {
+		return "", nil, errors.New("this budget is shared for viewing only; notes can't be saved to it")
+	}
 	if strings.TrimSpace(a.Text) == "" {
 		return "", nil, errors.New("text is required")
 	}
-	res, err := actions.AddNote(ctx, userID, a.Text, a.AccountID, a.Currency)
+	res, err := actions.AddNote(ctx, budgetID, a.Text, a.AccountID, a.Currency)
 	if err != nil {
 		return "", nil, err
 	}
@@ -192,7 +195,7 @@ type mcpCategory struct {
 	Empty     bool   `json:"empty"`
 }
 
-func toolListCategories(ctx context.Context, userID int64, raw json.RawMessage) (string, any, error) {
+func toolListCategories(ctx context.Context, budgetID int64, raw json.RawMessage) (string, any, error) {
 	var a struct {
 		Currency  string `json:"currency"`
 		EmptyOnly bool   `json:"empty_only"`
@@ -201,7 +204,7 @@ func toolListCategories(ctx context.Context, userID int64, raw json.RawMessage) 
 		return "", nil, err
 	}
 	month := time.Now().In(actions.LaPaz()).Format("2006-01")
-	plan, err := ledger.MonthPlan(ctx, userID, month)
+	plan, err := ledger.MonthPlan(ctx, budgetID, month)
 	if err != nil {
 		return "", nil, err
 	}
@@ -231,8 +234,8 @@ func toolListCategories(ctx context.Context, userID int64, raw json.RawMessage) 
 	return month + "\n" + text, map[string]any{"month": month, "categories": cats}, nil
 }
 
-func toolReadyToAssign(ctx context.Context, userID int64) (string, any, error) {
-	plan, err := ledger.MonthPlan(ctx, userID, time.Now().In(actions.LaPaz()).Format("2006-01"))
+func toolReadyToAssign(ctx context.Context, budgetID int64) (string, any, error) {
+	plan, err := ledger.MonthPlan(ctx, budgetID, time.Now().In(actions.LaPaz()).Format("2006-01"))
 	if err != nil {
 		return "", nil, err
 	}

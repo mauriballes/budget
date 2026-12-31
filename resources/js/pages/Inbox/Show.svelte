@@ -6,6 +6,7 @@
 	import { Button } from '#components/ui/button/index.js';
 	import * as Card from '#components/ui/card/index.js';
 	import { formatMoney, fullDayLabel } from '#lib/money.js';
+	import { shared } from '#lib/shared.svelte.js';
 	import type { Category, ConfirmResult, Draft } from '#lib/types.js';
 
 	let { draft, categories }: { id: number; draft: Draft | null; categories: Category[] } = $props();
@@ -23,7 +24,7 @@
 		<ChevronLeft class="size-4" aria-hidden="true" />Inbox
 	</a>
 	<Card.Root class="mt-2">
-		<Card.Header><Card.Title>{result ? 'Spend recorded' : 'Confirm draft'}</Card.Title></Card.Header>
+		<Card.Header><Card.Title>{result ? 'Spend recorded' : shared.canEdit ? 'Confirm draft' : 'Draft'}</Card.Title></Card.Header>
 		<Card.Content>
 			{#if result}
 				{@const t = result.transaction}
@@ -50,6 +51,9 @@
 						<div><Button onclick={finish}>Back to inbox</Button></div>
 					</div>
 				{/if}
+			{:else if draft && !shared.canEdit}
+				<p class="font-medium break-words">{draft.raw_text}</p>
+				<p class="text-muted-foreground text-sm">Someone who can edit this budget has to confirm or dismiss it.</p>
 			{:else if draft}
 				<ConfirmForm {draft} allCategories={categories} />
 			{:else}

@@ -17,7 +17,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	g, err := ledger.CreateGroup(r, pages.UserID(r), form.Name)
+	g, err := ledger.CreateGroup(r, pages.BudgetID(r), form.Name)
 	if err != nil {
 		return pages.Invalid("name", err)
 	}
@@ -35,7 +35,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := ledger.RenameGroup(r, pages.UserID(r), id, form.Name); err != nil {
+	if _, err := ledger.RenameGroup(r, pages.BudgetID(r), id, form.Name); err != nil {
 		return pages.Invalid("name", err)
 	}
 	return web.Back()

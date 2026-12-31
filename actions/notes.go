@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-func AddNote(ctx context.Context, userID int64, text string, accountID *int64, currency *string) (*NoteResponse, error) {
+func AddNote(ctx context.Context, budgetID int64, text string, accountID *int64, currency *string) (*NoteResponse, error) {
 	amount, cur, perr := notes.Parse(text, currency)
 	if cur == nil && accountID != nil {
-		if a, err := ledger.GetAccount(ctx, userID, *accountID); err == nil {
+		if a, err := ledger.GetAccount(ctx, budgetID, *accountID); err == nil {
 			c := a.Currency
 			cur = &c
 			if perr != nil && *perr == "could not detect currency" {
@@ -24,10 +24,10 @@ func AddNote(ctx context.Context, userID int64, text string, accountID *int64, c
 	}
 	var suggested *int64
 	if strings.TrimSpace(text) != "" {
-		suggested = Suggest(ctx, userID, text, cur)
+		suggested = Suggest(ctx, budgetID, text, cur)
 	}
 	if cur == nil && suggested != nil {
-		if c, err := ledger.GetCategory(ctx, userID, *suggested); err == nil {
+		if c, err := ledger.GetCategory(ctx, budgetID, *suggested); err == nil {
 			cc := c.Currency
 			cur = &cc
 			if perr != nil && *perr == "could not detect currency" {
@@ -35,11 +35,11 @@ func AddNote(ctx context.Context, userID int64, text string, accountID *int64, c
 			}
 		}
 	}
-	d, err := ledger.InsertDraft(ctx, userID, text, amount, cur, accountID, suggested, perr)
+	d, err := ledger.InsertDraft(ctx, budgetID, text, amount, cur, accountID, suggested, perr)
 	if err != nil {
 		return nil, err
 	}
-	return &NoteResponse{Draft: d, Category: noteCategory(ctx, userID, d)}, nil
+	return &NoteResponse{Draft: d, Category: noteCategory(ctx, budgetID, d)}, nil
 }
 
 type NoteResponse struct {
@@ -59,20 +59,20 @@ type NoteCategory struct {
 	Notice         string `json:"notice"`
 }
 
-func noteCategory(ctx context.Context, userID int64, d *ledger.Draft) *NoteCategory {
+func noteCategory(ctx context.Context, budgetID int64, d *ledger.Draft) *NoteCategory {
 	if d.SuggestedCategoryID == nil {
 		return nil
 	}
-	c, err := ledger.GetCategory(ctx, userID, *d.SuggestedCategoryID)
+	c, err := ledger.GetCategory(ctx, budgetID, *d.SuggestedCategoryID)
 	if err != nil {
 		return nil
 	}
 	month := time.Now().In(LaPaz()).Format("2006-01")
-	avail, err := ledger.CategoryAvailable(ctx, userID, c.ID, month)
+	avail, err := ledger.CategoryAvailable(ctx, budgetID, c.ID, month)
 	if err != nil {
 		return nil
 	}
-	rta, err := ledger.ReadyToAssign(ctx, userID, c.Currency)
+	rta, err := ledger.ReadyToAssign(ctx, budgetID, c.Currency)
 	if err != nil {
 		return nil
 	}
@@ -98,16 +98,16 @@ func noteCategory(ctx context.Context, userID int64, d *ledger.Draft) *NoteCateg
 	return nc
 }
 
-func Suggest(ctx context.Context, userID int64, text string, currency *string) *int64 {
+func Suggest(ctx context.Context, budgetID int64, text string, currency *string) *int64 {
 	classifier := services.From(ctx).Classifier
 	if classifier == nil {
 		return nil
 	}
-	cats, err := ledger.ListCategories(ctx, userID)
+	cats, err := ledger.ListCategories(ctx, budgetID)
 	if err != nil {
 		return nil
 	}
-	payees, err := ledger.TopPayees(ctx, userID, 8)
+	payees, err := ledger.TopPayees(ctx, budgetID, 8)
 	if err != nil {
 		return nil
 	}

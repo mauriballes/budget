@@ -9,8 +9,8 @@ Copy `POST /v1/cover` as the worked example. It touches every layer:
 
 | Layer | File | What to write |
 |---|---|---|
-| Ledger | `internal/ledger/categories.go` (`Cover`) | Function taking `ctx context.Context, userID int64` first. Validate input, check ownership through a `Get*(ctx, userID, id)` call, query with `db.From(ctx)`, and wrap multi-row writes in `db.Transaction(ctx, func(ctx context.Context) error {…})`, using only the inner `ctx`. |
-| Handler | `handlers/api/categories.go` (`Cover`) | Decode the body with `Bind[struct{…}](r)`, call the ledger with `r` as the context and `userID(r)`, return through `JSON` / `Fail`. |
+| Ledger | `internal/ledger/categories.go` (`Cover`) | Function taking `ctx context.Context, budgetID int64` first. Validate input, check ownership through a `Get*(ctx, budgetID, id)` call, query with `db.From(ctx)`, and wrap multi-row writes in `db.Transaction(ctx, func(ctx context.Context) error {…})`, using only the inner `ctx`. |
+| Handler | `handlers/api/categories.go` (`Cover`) | Decode the body with `Bind[struct{…}](r)`, call the ledger with `r` as the context and `budgetID(r)`, return through `JSON` / `Fail`. |
 | Route | `routes/web.go` | Inside the `/v1` group: `route.Post("/...", api.Handler)` under `middleware.APIUser{TokenPermission: authstore.PermissionFull}` for the ledger, or under `middleware.SessionOnly{}` when no agent token may call it (tokens, password, and `middleware.Admin{}` routes). Agent-only doors go in `routes/agents.go` behind `middleware.AgentToken{}`. |
 | Test | `tests/feature/api_test.go` (`TestCoverEndpoint`) | Success with exact numbers, every rejection, and another user's ids. |
 

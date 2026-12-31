@@ -5,9 +5,9 @@ Inertia + Svelte 5 runes, TypeScript, Tailwind v4, shadcn-svelte. Laravel Go ren
 ## Where code goes
 
 ```
-pages/                      one file per Inertia page name: Login, Plan, Inbox/Index, Inbox/Show, Accounts/Index, Accounts/Show, Settings, Admin, Error
-layouts/app-layout.svelte   signed-in shell: sidebar, tab bar, month + Ready to Assign header (app.ts skips it for Login and guests)
-lib/shared.svelte.ts        typed access to shared props from handlers/pages.Share: auth.user, month, accounts, readyToAssign, inboxCount
+pages/                      one file per Inertia page name: Login, Join, Plan, Inbox/Index, Inbox/Show, Accounts/Index, Accounts/Show, Settings, Admin, Error
+layouts/app-layout.svelte   signed-in shell: sidebar, tab bar, month + Ready to Assign header (app.ts skips it for Login, Join, and guests)
+lib/shared.svelte.ts        typed access to shared props from handlers/pages.Share: auth.user, budget, budgets, month, accounts, readyToAssign, inboxCount
 lib/types.ts                mirrors the props and /v1 JSON
 lib/money.ts                minor units <-> text, La Paz dates and months
 lib/notify.ts               toastErrors: Inertia visit options that toast the first validation error
@@ -23,6 +23,7 @@ A page lays out components from its props. Forms and tables live in `components/
 - Runes only (`$state`, `$derived`, `$effect`, `$props`). No `$:`, no stores.
 - Import with explicit paths through `#lib` and `#components`: `#lib/money.js`, `#components/ui/button/index.js`. Directory and extensionless imports do not resolve.
 - Writes go through Inertia: `useForm(...).post('/covers', …)` or `router.post`/`patch`/`delete` to the web routes in `routes/web.go`. The handler validates, flashes a toast with `pages.Toast` when the result is not already on screen, and returns `web.Back()`; field errors come back as `form.errors`. Pages never call `fetch` (the only exception is `lib/suggest.ts`).
+- Hide every control that writes when `shared.canEdit` is false: the budget is shared for viewing only. The server refuses the write either way.
 - Money stays integer minor units. Read amounts with `MoneyInput` (or `parseMoney`), show them with `formatMoney`. Never `parseFloat` money.
 - A select that filters by currency (categories for an account, transfer targets, cover sources) must only offer same-currency items. The server rejects mixing, but the UI should not offer it. Pick categories with `CategoryPicker`, which has a search field; use `FieldSelect` for short fixed lists.
 - Add shadcn components with `npx shadcn-svelte@latest add <name>`, then commit what it writes.

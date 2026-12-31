@@ -4,6 +4,7 @@
 	import FormError from '#components/form-error.svelte';
 	import { toastErrors } from '#lib/notify.js';
 	import { toast } from 'svelte-sonner';
+	import { shared } from '#lib/shared.svelte.js';
 	import type { Token } from '#lib/types.js';
 	import { Button } from '#components/ui/button/index.js';
 	import { Input } from '#components/ui/input/index.js';
@@ -43,18 +44,20 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<form class="flex flex-wrap items-end gap-4" onsubmit={create}>
-		<div class="grid min-w-48 flex-1 gap-2">
-			<Label for="token-name">Token name</Label>
-			<Input id="token-name" bind:value={name} />
-		</div>
-		<div class="grid w-36 gap-2">
-			<Label for="token-permission">Permission</Label>
-			<FieldSelect id="token-permission" bind:value={permission} items={PERMISSIONS} />
-		</div>
-		<Button type="submit" variant="outline" disabled={form.processing}>Create token</Button>
-		<FormError errors={form.errors} class="w-full" />
-	</form>
+	{#if shared.canEdit}
+		<form class="flex flex-wrap items-end gap-4" onsubmit={create}>
+			<div class="grid min-w-48 flex-1 gap-2">
+				<Label for="token-name">Token name</Label>
+				<Input id="token-name" bind:value={name} />
+			</div>
+			<div class="grid w-36 gap-2">
+				<Label for="token-permission">Permission</Label>
+				<FieldSelect id="token-permission" bind:value={permission} items={PERMISSIONS} />
+			</div>
+			<Button type="submit" variant="outline" disabled={form.processing}>Create token</Button>
+			<FormError errors={form.errors} class="w-full" />
+		</form>
+	{/if}
 
 	{#if created}
 		<div role="status" class="rounded-md border-warning/40 bg-warning/10 border p-3 text-sm">
@@ -74,6 +77,7 @@
 					<span class="font-medium">{t.name}</span>
 					<code class="text-muted-foreground">{t.prefix}</code>
 					<span class="text-muted-foreground">{PERMISSIONS.find((p) => p.value === t.permission)?.label}</span>
+					{#if shared.budgets.length > 1}<span class="text-muted-foreground">{t.budget_name}</span>{/if}
 				</span>
 				<Button variant="ghost" size="sm" aria-label="Revoke {t.name}" onclick={() => remove(t)}>Revoke</Button>
 			</li>

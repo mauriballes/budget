@@ -4,6 +4,7 @@
 	import { Badge } from '#components/ui/badge/index.js';
 	import * as Table from '#components/ui/table/index.js';
 	import { formatMoney } from '#lib/money.js';
+	import { shared } from '#lib/shared.svelte.js';
 	import { planView } from '#lib/plan-view.svelte.js';
 	import { cn } from '#lib/utils.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -41,7 +42,7 @@
 {/snippet}
 
 <Table.Row class="bg-muted/50 hover:bg-muted/50">
-	<Table.Cell colspan={5} class="p-0">
+	<Table.Cell colspan={shared.canEdit ? 5 : 4} class="p-0">
 		<button
 			type="button"
 			class="flex w-full items-center gap-2 px-2 py-2 text-left font-semibold"
@@ -81,16 +82,20 @@
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{formatMoney(c.assigned)}</Table.Cell>
 			<Table.Cell class="hidden text-right tabular-nums sm:table-cell">{@render activityButton(c, '')}</Table.Cell>
 			<Table.Cell class="text-right" data-label="available">
-				<button
-					type="button"
-					class="hover:ring-ring cursor-pointer rounded-full hover:ring-2"
-					aria-label="{c.available > 0 ? 'Move money from' : 'Add money to'} {c.name}: {formatMoney(c.available)} available"
-					onclick={() => onmove(c)}
-				>
+				{#if shared.canEdit}
+					<button
+						type="button"
+						class="hover:ring-ring cursor-pointer rounded-full hover:ring-2"
+						aria-label="{c.available > 0 ? 'Move money from' : 'Add money to'} {c.name}: {formatMoney(c.available)} available"
+						onclick={() => onmove(c)}
+					>
+						<AvailableBadge amount={c.available} />
+					</button>
+				{:else}
 					<AvailableBadge amount={c.available} />
-				</button>
+				{/if}
 			</Table.Cell>
-			<Table.Cell><AssignCell category={c} /></Table.Cell>
+			{#if shared.canEdit}<Table.Cell><AssignCell category={c} /></Table.Cell>{/if}
 		</Table.Row>
 	{/each}
 {/if}

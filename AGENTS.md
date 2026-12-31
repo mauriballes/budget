@@ -20,7 +20,7 @@ commands/           artisan-style commands: reset-password, import-ynab
 services/           classifier (Jev) and YNAB client built from env
 database/migrations Laravel migrations (append only); the first adopts the legacy schema
 internal/auth       users, approval, sessions, agent tokens
-internal/ledger     accounts, categories, assign/cover, transactions, drafts, plan math
+internal/ledger     budgets, sharing, accounts, categories, assign/cover, transactions, drafts, plan math
 internal/money      currencies and minor-unit amounts
 internal/notes      amount + currency parser for notes
 internal/jev        TypeSafe classifier client (+ Fake for tests)
@@ -47,7 +47,7 @@ go run . migrate --force && go run . # serves pages + API on $SERVER_PORT (or $P
 amp orb services ensure              # in an orb: API on :8080 + Vite dev server, both with portals
 ```
 
-Env: `PORT` or `SERVER_PORT`, `DATA_DIR` (database at `DATA_DIR/budget.db` unless `DATABASE_URL`), `ADMIN_EMAIL` (that email is auto-approved admin on register), `SESSION_SECRET`, `TYPESAFE_API_KEY` (optional; drafts still land without it). Optional: `REGISTRATION_DISABLED` (`true` refuses every new account, the admin's included), `APP_KEY` (derived from `SESSION_SECRET` when unset), `APP_URL` (turns on the trusted-host check for that host), `TRUSTED_PROXIES` (comma-separated IPs, CIDRs, or `*` whose `X-Forwarded-*` headers count; replaces the private-range default). In the orb dev portal, register as `admin@example.com`. The orb has about 2 GB of RAM: stop the dev services before a full `go build` or e2e run.
+Env: `PORT` or `SERVER_PORT`, `DATA_DIR` (database at `DATA_DIR/budget.db` unless `DATABASE_URL`), `ADMIN_EMAIL` (that email is auto-approved admin on register), `SESSION_SECRET`, `TYPESAFE_API_KEY` (optional; drafts still land without it). Optional: `REGISTRATION_DISABLED` (`true` refuses every new account except through a budget invitation, the admin's included), `APP_KEY` (derived from `SESSION_SECRET` when unset), `APP_URL` (turns on the trusted-host check for that host), `TRUSTED_PROXIES` (comma-separated IPs, CIDRs, or `*` whose `X-Forwarded-*` headers count; replaces the private-range default). In the orb dev portal, register as `admin@example.com`. The orb has about 2 GB of RAM: stop the dev services before a full `go build` or e2e run.
 
 ## Rules
 
@@ -55,7 +55,8 @@ These come from the product spec. Breaking one is a bug even if tests pass.
 
 - **Money is `int64` minor units plus a currency.** Never floats, in Go or JSON. `4000` with `BOB` means 40.00 Bs.
 - **BOB and USD never mix.** Categories have a currency. Assign, cover, and transfers are same-currency only. Ready to Assign is computed per currency. There is no FX in the app.
-- **Every ledger and auth query is scoped by `user_id`.** Functions take `ctx`, then `userID`. Another user's id must behave like a missing row.
+- **Every ledger query is scoped by `budget_id`, every auth and budget query by `user_id`.** Ledger functions take `ctx`, then `budgetID`; handlers get it from `pages.BudgetID(r)` or `budgetID(r)`, which middleware resolved for the current user or token. An id from another budget or user must behave like a missing row (`docs/adr/0010-multiple-budgets.md`).
+- **View access never writes.** A new write route goes behind `EditBudget` (web) or `APIEditBudget` (`/v1`), and into the route list of `TestAViewerReadsEverythingAndWritesNothing` (`docs/adr/0011-sharing-budgets.md`).
 - **Nothing posts without a user confirm.** Notes create drafts. Jev only suggests and never writes the ledger. MCP tools never write it either; only a `full` token can, through `/v1`, and its agent must ask the user first.
 - **The notes door needs an agent token.** `POST /v1/notes` and `/mcp` accept only a bearer token, never the session cookie. Other `/v1` routes accept either; a request with a bearer token is that token's user or a 401, never the cookie's. A `notes` token gets a 403 on the ledger routes, and every token gets one on tokens, users, and password. Cookie writes need the XSRF token.
 - Months are `YYYY-MM` in `America/La_Paz`.
@@ -64,7 +65,7 @@ These come from the product spec. Breaking one is a bug even if tests pass.
 
 ## Changing code
 
-- New `/v1` endpoint (skill `adding-an-endpoint`): function in `internal/ledger` (or `internal/auth`) taking `ctx` then `userID`, handler in `handlers/api`, route in `routes/web.go`, and a test in `tests/feature/` that also checks another user can't reach it. Keep `/v1` JSON shapes stable; agents depend on them.
+- New `/v1` endpoint (skill `adding-an-endpoint`): function in `internal/ledger` (or `internal/auth`) taking `ctx` then `budgetID` (`userID` in auth), handler in `handlers/api`, route in `routes/web.go`, and a test in `tests/feature/` that also checks another user can't reach it. Keep `/v1` JSON shapes stable; agents depend on them.
 - New page or UI change (skill `adding-a-page`): handler in `handlers/<resource>` that calls `inertia.Render`, page in `resources/js/pages/`, forms posting to web routes with `useForm`. Follow `resources/js/AGENTS.md`. Built assets are not committed.
 - A change to a user journey (sign-in, plan, inbox → confirm → cover, transfer, reconcile, isolation) updates its spec in `e2e/` (skill `running-e2e`).
 - Every push to `main` deploys to Danma via `.github/workflows/deploy.yml`, on the self-hosted runner there (`docs/adr/0009-deploy-on-danma.md`), after Go tests, `npm run check`, `npm run lint:comments`, and e2e pass. The container runs `serve-migrated`, so new migrations apply on deploy.

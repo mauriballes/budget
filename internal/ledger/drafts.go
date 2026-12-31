@@ -23,33 +23,33 @@ type Draft struct {
 	CreatedAt           string  `json:"created_at"`
 }
 
-func InsertDraft(ctx context.Context, userID int64, raw string, amount *int64, currency *string, accountID, suggested *int64, parseErr *string) (*Draft, error) {
+func InsertDraft(ctx context.Context, budgetID int64, raw string, amount *int64, currency *string, accountID, suggested *int64, parseErr *string) (*Draft, error) {
 	if accountID != nil {
-		if _, err := GetAccount(ctx, userID, *accountID); err != nil {
+		if _, err := GetAccount(ctx, budgetID, *accountID); err != nil {
 			return nil, err
 		}
 	}
 	nows := now()
 	res, err := db.From(ctx).ExecContext(ctx,
-		`INSERT INTO drafts (user_id, raw_text, amount, currency, account_id, suggested_category_id, parse_error, status, created_at)
+		`INSERT INTO drafts (budget_id, raw_text, amount, currency, account_id, suggested_category_id, parse_error, status, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-		userID, raw, amount, currency, accountID, suggested, parseErr, nows,
+		budgetID, raw, amount, currency, accountID, suggested, parseErr, nows,
 	)
 	if err != nil {
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	return GetDraft(ctx, userID, id)
+	return GetDraft(ctx, budgetID, id)
 }
 
-func GetDraft(ctx context.Context, userID, id int64) (*Draft, error) {
+func GetDraft(ctx context.Context, budgetID, id int64) (*Draft, error) {
 	var d Draft
 	var amount sql.NullInt64
 	var cur, perr sql.NullString
 	var acct, sug sql.NullInt64
 	err := db.From(ctx).QueryRowContext(ctx,
 		`SELECT id, raw_text, amount, currency, account_id, suggested_category_id, parse_error, status, created_at
-		 FROM drafts WHERE id = ? AND user_id = ?`, id, userID,
+		 FROM drafts WHERE id = ? AND budget_id = ?`, id, budgetID,
 	).Scan(&d.ID, &d.RawText, &amount, &cur, &acct, &sug, &perr, &d.Status, &d.CreatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -75,9 +75,9 @@ func GetDraft(ctx context.Context, userID, id int64) (*Draft, error) {
 	return &d, nil
 }
 
-func ListDrafts(ctx context.Context, userID int64) ([]Draft, error) {
+func ListDrafts(ctx context.Context, budgetID int64) ([]Draft, error) {
 	rows, err := db.From(ctx).QueryContext(ctx,
-		`SELECT id FROM drafts WHERE user_id = ? AND status = 'pending' ORDER BY id`, userID,
+		`SELECT id FROM drafts WHERE budget_id = ? AND status = 'pending' ORDER BY id`, budgetID,
 	)
 	if err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ func ListDrafts(ctx context.Context, userID int64) ([]Draft, error) {
 	}
 	out := []Draft{}
 	for _, id := range ids {
-		d, err := GetDraft(ctx, userID, id)
+		d, err := GetDraft(ctx, budgetID, id)
 		if err != nil {
 			return nil, err
 		}
@@ -105,8 +105,8 @@ func ListDrafts(ctx context.Context, userID int64) ([]Draft, error) {
 	return out, nil
 }
 
-func DeleteDraft(ctx context.Context, userID, id int64) error {
-	res, err := db.From(ctx).ExecContext(ctx, `DELETE FROM drafts WHERE id = ? AND user_id = ? AND status = 'pending'`, id, userID)
+func DeleteDraft(ctx context.Context, budgetID, id int64) error {
+	res, err := db.From(ctx).ExecContext(ctx, `DELETE FROM drafts WHERE id = ? AND budget_id = ? AND status = 'pending'`, id, budgetID)
 	if err != nil {
 		return err
 	}
@@ -125,9 +125,9 @@ type ConfirmResult struct {
 	ReadyToAssign   int64        `json:"ready_to_assign"`
 }
 
-func ConfirmDraft(ctx context.Context, userID, draftID, accountID, categoryID, amount int64, date, payee, memo string, coverFrom *int64) (*ConfirmResult, error) {
+func ConfirmDraft(ctx context.Context, budgetID, draftID, accountID, categoryID, amount int64, date, payee, memo string, coverFrom *int64) (*ConfirmResult, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*ConfirmResult, error) {
-		d, err := GetDraft(ctx, userID, draftID)
+		d, err := GetDraft(ctx, budgetID, draftID)
 		if err != nil {
 			return nil, err
 		}
@@ -147,7 +147,7 @@ func ConfirmDraft(ctx context.Context, userID, draftID, accountID, categoryID, a
 		if strings.TrimSpace(memo) == "" {
 			memo = d.RawText
 		}
-		t, err := AddTransaction(ctx, userID, Transaction{
+		t, err := AddTransaction(ctx, budgetID, Transaction{
 			AccountID:  accountID,
 			CategoryID: &categoryID,
 			Amount:     -amount,
@@ -159,42 +159,42 @@ func ConfirmDraft(ctx context.Context, userID, draftID, accountID, categoryID, a
 		if err != nil {
 			return nil, err
 		}
-		if _, err := db.From(ctx).ExecContext(ctx, `UPDATE drafts SET status = 'posted' WHERE id = ? AND user_id = ?`, draftID, userID); err != nil {
+		if _, err := db.From(ctx).ExecContext(ctx, `UPDATE drafts SET status = 'posted' WHERE id = ? AND budget_id = ?`, draftID, budgetID); err != nil {
 			return nil, err
 		}
-		if _, err := db.From(ctx).ExecContext(ctx, `UPDATE transactions SET draft_id = ? WHERE id = ? AND user_id = ?`, draftID, t.ID, userID); err != nil {
+		if _, err := db.From(ctx).ExecContext(ctx, `UPDATE transactions SET draft_id = ? WHERE id = ? AND budget_id = ?`, draftID, t.ID, budgetID); err != nil {
 			return nil, err
 		}
 		if coverFrom != nil {
-			avail, err := categoryAvailable(ctx, userID, categoryID, month)
+			avail, err := categoryAvailable(ctx, budgetID, categoryID, month)
 			if err != nil {
 				return nil, err
 			}
 			if avail < 0 {
-				if err := Cover(ctx, userID, *coverFrom, categoryID, month, -avail); err != nil {
+				if err := Cover(ctx, budgetID, *coverFrom, categoryID, month, -avail); err != nil {
 					return nil, err
 				}
 			}
 		}
-		return confirmView(ctx, userID, t, categoryID, month)
+		return confirmView(ctx, budgetID, t, categoryID, month)
 	})
 }
 
-func confirmView(ctx context.Context, userID int64, t *Transaction, categoryID int64, month string) (*ConfirmResult, error) {
-	avail, err := categoryAvailable(ctx, userID, categoryID, month)
+func confirmView(ctx context.Context, budgetID int64, t *Transaction, categoryID int64, month string) (*ConfirmResult, error) {
+	avail, err := categoryAvailable(ctx, budgetID, categoryID, month)
 	if err != nil {
 		return nil, err
 	}
 	res := &ConfirmResult{Transaction: t, Overspent: avail < 0, Available: avail, CoverCandidates: []Category{}}
-	if res.ReadyToAssign, err = ReadyToAssign(ctx, userID, t.Currency); err != nil {
+	if res.ReadyToAssign, err = ReadyToAssign(ctx, budgetID, t.Currency); err != nil {
 		return nil, err
 	}
 	if avail < 0 {
-		cats, err := ListCategories(ctx, userID)
+		cats, err := ListCategories(ctx, budgetID)
 		if err != nil {
 			return nil, err
 		}
-		cat, err := GetCategory(ctx, userID, categoryID)
+		cat, err := GetCategory(ctx, budgetID, categoryID)
 		if err != nil {
 			return nil, err
 		}
@@ -202,7 +202,7 @@ func confirmView(ctx context.Context, userID int64, t *Transaction, categoryID i
 			if c.ID == categoryID || c.Currency != cat.Currency {
 				continue
 			}
-			c.Available, err = categoryAvailable(ctx, userID, c.ID, month)
+			c.Available, err = categoryAvailable(ctx, budgetID, c.ID, month)
 			if err != nil {
 				return nil, err
 			}

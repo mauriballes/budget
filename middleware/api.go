@@ -9,6 +9,7 @@ import (
 
 	"app/handlers/api"
 	authstore "app/internal/auth"
+	"app/internal/ledger"
 	"app/models"
 )
 
@@ -31,22 +32,27 @@ func (m AgentToken) Handle(r *web.Request, next web.Next) *web.Response {
 	if token == "" {
 		return api.Error(http.StatusUnauthorized, "unauthorized")
 	}
-	user, permission, err := tokenOwner(r, token)
+	user, granted, err := tokenOwner(r, token)
 	if err != nil {
 		return api.Fail(err)
 	}
-	if m.Permission != "" && permission != m.Permission {
+	if m.Permission != "" && granted.Permission != m.Permission {
 		return api.Error(http.StatusForbidden, "this needs a token with the "+m.Permission+" permission")
 	}
+	budget, err := ledger.GetBudget(r, user.ID, granted.BudgetID)
+	if err != nil {
+		return api.Fail(err)
+	}
+	r = r.WithContext(models.WithBudget(r, budget))
 	return auth.Via(func(*web.Request) (*models.User, error) { return user, nil }).Handle(r, next)
 }
 
-func tokenOwner(r *web.Request, token string) (*models.User, string, error) {
-	owner, permission, err := authstore.UserForToken(r, token)
+func tokenOwner(r *web.Request, token string) (*models.User, *authstore.Token, error) {
+	owner, granted, err := authstore.UserForToken(r, token)
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
-	return &models.User{ID: owner.ID, Email: owner.Email, Password: owner.PasswordHash, Status: owner.Status, IsAdmin: owner.IsAdmin, CreatedAt: owner.CreatedAt}, permission, nil
+	return &models.User{ID: owner.ID, Email: owner.Email, Password: owner.PasswordHash, Status: owner.Status, IsAdmin: owner.IsAdmin, CreatedAt: owner.CreatedAt}, granted, nil
 }
 
 type SessionOnly struct{}

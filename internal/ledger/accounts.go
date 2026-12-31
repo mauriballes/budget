@@ -21,7 +21,7 @@ type Account struct {
 	Closed   bool   `json:"closed"`
 }
 
-func CreateAccount(ctx context.Context, userID int64, name, typ, currency string, starting int64, date string) (*Account, error) {
+func CreateAccount(ctx context.Context, budgetID int64, name, typ, currency string, starting int64, date string) (*Account, error) {
 	c, err := money.ParseCurrency(currency)
 	if err != nil {
 		return nil, err
@@ -35,8 +35,8 @@ func CreateAccount(ctx context.Context, userID int64, name, typ, currency string
 	var id int64
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		res, err := db.From(ctx).ExecContext(ctx,
-			`INSERT INTO accounts (user_id, name, type, currency, created_at) VALUES (?, ?, ?, ?, ?)`,
-			userID, name, typ, string(c), now(),
+			`INSERT INTO accounts (budget_id, name, type, currency, created_at) VALUES (?, ?, ?, ?, ?)`,
+			budgetID, name, typ, string(c), now(),
 		)
 		if err != nil {
 			return err
@@ -46,9 +46,9 @@ func CreateAccount(ctx context.Context, userID int64, name, typ, currency string
 			return nil
 		}
 		_, err = db.From(ctx).ExecContext(ctx,
-			`INSERT INTO transactions (user_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
+			`INSERT INTO transactions (budget_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 			 VALUES (?, ?, NULL, ?, ?, ?, '', 'Starting balance', 'inflow', ?)`,
-			userID, id, starting, string(c), date, now(),
+			budgetID, id, starting, string(c), date, now(),
 		)
 		return err
 	})
@@ -58,8 +58,8 @@ func CreateAccount(ctx context.Context, userID int64, name, typ, currency string
 	return &Account{ID: id, Name: name, Type: typ, Currency: string(c), Balance: starting}, nil
 }
 
-func ListAccounts(ctx context.Context, userID int64) ([]Account, error) {
-	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, name, type, currency, closed FROM accounts WHERE user_id = ? ORDER BY id`, userID)
+func ListAccounts(ctx context.Context, budgetID int64) ([]Account, error) {
+	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, name, type, currency, closed FROM accounts WHERE budget_id = ? ORDER BY id`, budgetID)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func ListAccounts(ctx context.Context, userID int64) ([]Account, error) {
 		return nil, err
 	}
 	for i := range out {
-		out[i].Balance, err = accountBalance(ctx, userID, out[i].ID)
+		out[i].Balance, err = accountBalance(ctx, budgetID, out[i].ID)
 		if err != nil {
 			return nil, err
 		}
@@ -87,19 +87,19 @@ func ListAccounts(ctx context.Context, userID int64) ([]Account, error) {
 	return out, nil
 }
 
-func accountBalance(ctx context.Context, userID, accountID int64) (int64, error) {
+func accountBalance(ctx context.Context, budgetID, accountID int64) (int64, error) {
 	var n sql.NullInt64
 	err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND account_id = ?`,
-		userID, accountID,
+		`SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE budget_id = ? AND account_id = ?`,
+		budgetID, accountID,
 	).Scan(&n)
 	return n.Int64, err
 }
 
-func GetAccount(ctx context.Context, userID, id int64) (*Account, error) {
+func GetAccount(ctx context.Context, budgetID, id int64) (*Account, error) {
 	var a Account
 	err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT id, name, type, currency, closed FROM accounts WHERE id = ? AND user_id = ?`, id, userID,
+		`SELECT id, name, type, currency, closed FROM accounts WHERE id = ? AND budget_id = ?`, id, budgetID,
 	).Scan(&a.ID, &a.Name, &a.Type, &a.Currency, &a.Closed)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -107,19 +107,19 @@ func GetAccount(ctx context.Context, userID, id int64) (*Account, error) {
 		}
 		return nil, err
 	}
-	a.Balance, err = accountBalance(ctx, userID, a.ID)
+	a.Balance, err = accountBalance(ctx, budgetID, a.ID)
 	return &a, err
 }
 
-func SetAccountClosed(ctx context.Context, userID, accountID int64, closed bool) (*Account, error) {
-	a, err := GetAccount(ctx, userID, accountID)
+func SetAccountClosed(ctx context.Context, budgetID, accountID int64, closed bool) (*Account, error) {
+	a, err := GetAccount(ctx, budgetID, accountID)
 	if err != nil {
 		return nil, err
 	}
 	res, err := db.From(ctx).ExecContext(ctx,
-		`UPDATE accounts SET closed = ? WHERE id = ? AND user_id = ?
-		 AND (? = 0 OR (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE user_id = ? AND account_id = ?) = 0)`,
-		closed, accountID, userID, closed, userID, accountID,
+		`UPDATE accounts SET closed = ? WHERE id = ? AND budget_id = ?
+		 AND (? = 0 OR (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE budget_id = ? AND account_id = ?) = 0)`,
+		closed, accountID, budgetID, closed, budgetID, accountID,
 	)
 	if err != nil {
 		return nil, err
@@ -131,11 +131,11 @@ func SetAccountClosed(ctx context.Context, userID, accountID int64, closed bool)
 	return a, nil
 }
 
-func HasData(ctx context.Context, userID int64) (bool, error) {
+func HasData(ctx context.Context, budgetID int64) (bool, error) {
 	var n int
 	err := db.From(ctx).QueryRowContext(ctx,
-		`SELECT (SELECT COUNT(*) FROM accounts WHERE user_id = ?) + (SELECT COUNT(*) FROM category_groups WHERE user_id = ?)`,
-		userID, userID,
+		`SELECT (SELECT COUNT(*) FROM accounts WHERE budget_id = ?) + (SELECT COUNT(*) FROM category_groups WHERE budget_id = ?)`,
+		budgetID, budgetID,
 	).Scan(&n)
 	return n > 0, err
 }

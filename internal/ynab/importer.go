@@ -22,7 +22,7 @@ type Report struct {
 	Committed   bool
 }
 
-func Import(ctx context.Context, userID int64, plans []*Plan, now time.Time, dryRun bool) (*Report, error) {
+func Import(ctx context.Context, budgetID int64, plans []*Plan, now time.Time, dryRun bool) (*Report, error) {
 	seen := map[string]bool{}
 	for _, p := range plans {
 		cur := p.CurrencyFormat.ISOCode
@@ -41,15 +41,15 @@ func Import(ctx context.Context, userID int64, plans []*Plan, now time.Time, dry
 	current := now.In(loc).Format("2006-01")
 	rep := &Report{Counts: map[string]map[string]int{}}
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		has, err := ledger.HasData(ctx, userID)
+		has, err := ledger.HasData(ctx, budgetID)
 		if err != nil {
 			return err
 		}
 		if has {
-			return fmt.Errorf("this user already has accounts or categories; import only into an empty plan")
+			return fmt.Errorf("this budget already has accounts or categories; import only into an empty one")
 		}
 		for _, p := range plans {
-			im := &planImport{ctx: ctx, userID: userID, p: p, cur: p.CurrencyFormat.ISOCode, current: current, counts: map[string]int{}}
+			im := &planImport{ctx: ctx, budgetID: budgetID, p: p, cur: p.CurrencyFormat.ISOCode, current: current, counts: map[string]int{}}
 			if err := im.run(); err != nil {
 				return fmt.Errorf("plan %q: %w", p.Name, err)
 			}
@@ -79,12 +79,12 @@ func Import(ctx context.Context, userID int64, plans []*Plan, now time.Time, dry
 }
 
 type planImport struct {
-	ctx     context.Context
-	userID  int64
-	p       *Plan
-	cur     string
-	current string
-	counts  map[string]int
+	ctx      context.Context
+	budgetID int64
+	p        *Plan
+	cur      string
+	current  string
+	counts   map[string]int
 
 	accounts  map[string]int64
 	offBudget map[string]bool
@@ -121,7 +121,7 @@ func (im *planImport) run() error {
 		if a.Deleted || !a.OnBudget || !a.Closed {
 			continue
 		}
-		if _, err := ledger.SetAccountClosed(im.ctx, im.userID, im.accounts[a.ID], true); err != nil {
+		if _, err := ledger.SetAccountClosed(im.ctx, im.budgetID, im.accounts[a.ID], true); err != nil {
 			return fmt.Errorf("closing %q: %w", a.Name, err)
 		}
 	}
@@ -142,7 +142,7 @@ func (im *planImport) importAccounts() error {
 		if a.Type != "checking" && a.Type != "savings" && a.Type != "cash" {
 			return fmt.Errorf("account %q has type %s; only checking, savings, and cash are supported", a.Name, a.Type)
 		}
-		na, err := ledger.CreateAccount(im.ctx, im.userID, a.Name, a.Type, im.cur, 0, "")
+		na, err := ledger.CreateAccount(im.ctx, im.budgetID, a.Name, a.Type, im.cur, 0, "")
 		if err != nil {
 			return err
 		}
@@ -164,7 +164,7 @@ func (im *planImport) importCategories() error {
 			internal[g.ID] = true
 			continue
 		}
-		ng, err := ledger.CreateGroup(im.ctx, im.userID, g.Name)
+		ng, err := ledger.CreateGroup(im.ctx, im.budgetID, g.Name)
 		if err != nil {
 			return err
 		}
@@ -186,12 +186,12 @@ func (im *planImport) importCategories() error {
 		if !ok {
 			return fmt.Errorf("category %q is in an unknown group", c.Name)
 		}
-		nc, err := ledger.CreateCategory(im.ctx, im.userID, gid, c.Name, im.cur)
+		nc, err := ledger.CreateCategory(im.ctx, im.budgetID, gid, c.Name, im.cur)
 		if err != nil {
 			return err
 		}
 		if c.Hidden || hiddenGroup[c.CategoryGroupID] {
-			if err := ledger.SetCategoryHidden(im.ctx, im.userID, nc.ID, true); err != nil {
+			if err := ledger.SetCategoryHidden(im.ctx, im.budgetID, nc.ID, true); err != nil {
 				return err
 			}
 		}
@@ -246,7 +246,7 @@ func (im *planImport) importTransactions() error {
 			} else {
 				amt = -amt
 			}
-			if err := ledger.TransferMemos(im.ctx, im.userID, from, to, amt, t.Date, fromMemo, toMemo); err != nil {
+			if err := ledger.TransferMemos(im.ctx, im.budgetID, from, to, amt, t.Date, fromMemo, toMemo); err != nil {
 				return fmt.Errorf("transfer on %s: %w", t.Date, err)
 			}
 			im.counts["transfers"]++
@@ -269,7 +269,7 @@ func (im *planImport) importTransactions() error {
 			lt.CategoryID = &id
 			im.counts["categorized"]++
 		}
-		if _, err := ledger.AddTransaction(im.ctx, im.userID, lt); err != nil {
+		if _, err := ledger.AddTransaction(im.ctx, im.budgetID, lt); err != nil {
 			return fmt.Errorf("transaction on %s: %w", t.Date, err)
 		}
 	}
@@ -289,7 +289,7 @@ func (im *planImport) importAssignments() error {
 				if err != nil {
 					return err
 				}
-				if err := ledger.Assign(im.ctx, im.userID, id, month, amt); err != nil {
+				if err := ledger.Assign(im.ctx, im.budgetID, id, month, amt); err != nil {
 					return err
 				}
 				im.counts["assignments"]++
@@ -299,7 +299,7 @@ func (im *planImport) importAssignments() error {
 				if err != nil {
 					return err
 				}
-				if err := ledger.Assign(im.ctx, im.userID, id, nextMonth(month), amt); err != nil {
+				if err := ledger.Assign(im.ctx, im.budgetID, id, nextMonth(month), amt); err != nil {
 					return err
 				}
 				im.counts["overspend catch-ups"]++
@@ -320,7 +320,7 @@ func (im *planImport) check() ([]string, error) {
 		if a.Deleted || !a.OnBudget {
 			continue
 		}
-		got, err := ledger.GetAccount(im.ctx, im.userID, im.accounts[a.ID])
+		got, err := ledger.GetAccount(im.ctx, im.budgetID, im.accounts[a.ID])
 		if err != nil {
 			return nil, err
 		}
@@ -341,7 +341,7 @@ func (im *planImport) check() ([]string, error) {
 			break
 		}
 		latest = &months[i]
-		plan, err := ledger.MonthPlan(im.ctx, im.userID, month)
+		plan, err := ledger.MonthPlan(im.ctx, im.budgetID, month)
 		if err != nil {
 			return nil, err
 		}
@@ -369,7 +369,7 @@ func (im *planImport) check() ([]string, error) {
 		return nil, fmt.Errorf("YNAB sent no data for %s; refusing an incomplete plan", im.current)
 	}
 	{
-		plan, err := ledger.MonthPlan(im.ctx, im.userID, im.current)
+		plan, err := ledger.MonthPlan(im.ctx, im.budgetID, im.current)
 		if err != nil {
 			return nil, err
 		}

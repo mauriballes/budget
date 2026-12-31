@@ -21,7 +21,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := ledger.AddTransaction(r, pages.UserID(r), ledger.Transaction{
+	if _, err := ledger.AddTransaction(r, pages.BudgetID(r), ledger.Transaction{
 		AccountID:  form.AccountID,
 		CategoryID: form.CategoryID,
 		Amount:     form.Amount,
@@ -44,7 +44,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := ledger.UpdateTransaction(r, pages.UserID(r), ledger.Transaction{
+	if _, err := ledger.UpdateTransaction(r, pages.BudgetID(r), ledger.Transaction{
 		ID:         id,
 		AccountID:  form.AccountID,
 		CategoryID: form.CategoryID,
@@ -64,7 +64,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := ledger.DeleteTransaction(r, pages.UserID(r), id); err != nil {
+	if err := ledger.DeleteTransaction(r, pages.BudgetID(r), id); err != nil {
 		return pages.Invalid("amount", err)
 	}
 	pages.Toast(r, "Transaction deleted")

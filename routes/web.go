@@ -13,11 +13,16 @@ import (
 	"app/handlers/api"
 	"app/handlers/approvals"
 	"app/handlers/assignments"
+	"app/handlers/budgets"
 	"app/handlers/categories"
 	"app/handlers/categorygroups"
 	"app/handlers/confirmations"
 	"app/handlers/covers"
+	"app/handlers/currentbudget"
 	"app/handlers/drafts"
+	"app/handlers/invitations"
+	"app/handlers/join"
+	"app/handlers/members"
 	"app/handlers/passwords"
 	"app/handlers/plan"
 	"app/handlers/reconciliations"
@@ -43,7 +48,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/me", api.Me)
 		})
 
-		route.Middleware(middleware.APIUser{TokenPermission: authstore.PermissionFull}).Group(func(route *routing.Router) {
+		route.Middleware(middleware.APIUser{TokenPermission: authstore.PermissionFull}, middleware.APIEditBudget{}).Group(func(route *routing.Router) {
 			route.Get("/accounts", api.ListAccounts)
 			route.Post("/accounts", api.CreateAccount)
 			route.Patch("/accounts/{id}", api.UpdateAccount)
@@ -72,7 +77,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Middleware(middleware.APIUser{}, middleware.SessionOnly{}).Group(func(route *routing.Router) {
 			route.Post("/me/password", api.ChangePassword)
 
-			route.Post("/tokens", api.CreateToken)
+			route.Middleware(middleware.APIEditBudget{}).Post("/tokens", api.CreateToken)
 			route.Get("/tokens", api.ListTokens)
 			route.Delete("/tokens/{id}", api.DeleteToken)
 
@@ -94,36 +99,52 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/register", registrations.Store)
 	})
 
+	route.Get("/join/{token}", join.Show)
+	route.Post("/join/{token}", join.Store)
+
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy)
 
-		route.Get("/", plan.Show).Name("home")
-		route.Post("/assignments", assignments.Store)
-		route.Post("/covers", covers.Store)
-
-		route.Get("/inbox", drafts.Index)
-		route.Get("/inbox/{id}", drafts.Show)
-		route.Delete("/inbox/{id}", drafts.Destroy)
-		route.Post("/inbox/{id}/confirm", confirmations.Store)
-
-		route.Get("/accounts", accounts.Index)
-		route.Post("/accounts", accounts.Store)
-		route.Get("/accounts/{id}", accounts.Show)
-		route.Patch("/accounts/{id}", accounts.Update)
-		route.Post("/accounts/{id}/reconcile", reconciliations.Store)
-		route.Post("/transactions", transactions.Store)
-		route.Patch("/transactions/{id}", transactions.Update)
-		route.Delete("/transactions/{id}", transactions.Destroy)
-		route.Post("/transfers", transfers.Store)
-
-		route.Get("/settings", settings.Show)
 		route.Put("/settings/password", passwords.Update)
-		route.Post("/category-groups", categorygroups.Store)
-		route.Patch("/category-groups/{id}", categorygroups.Update)
-		route.Post("/categories", categories.Store)
-		route.Patch("/categories/{id}", categories.Update)
-		route.Post("/tokens", tokens.Store)
-		route.Delete("/tokens/{id}", tokens.Destroy)
+		route.Post("/budgets", budgets.Store)
+		route.Patch("/budgets/{id}", budgets.Update)
+		route.Put("/current-budget", currentbudget.Update)
+
+		route.Middleware(middleware.WriteToShownBudget{}).Group(func(route *routing.Router) {
+			route.Delete("/tokens/{id}", tokens.Destroy)
+			route.Post("/invitations", invitations.Store)
+			route.Delete("/invitations/{id}", invitations.Destroy)
+			route.Patch("/members/{id}", members.Update)
+			route.Delete("/members/{id}", members.Destroy)
+		})
+
+		route.Middleware(middleware.WriteToShownBudget{}, middleware.EditBudget{}).Group(func(route *routing.Router) {
+			route.Get("/", plan.Show).Name("home")
+			route.Post("/assignments", assignments.Store)
+			route.Post("/covers", covers.Store)
+
+			route.Get("/inbox", drafts.Index)
+			route.Get("/inbox/{id}", drafts.Show)
+			route.Delete("/inbox/{id}", drafts.Destroy)
+			route.Post("/inbox/{id}/confirm", confirmations.Store)
+
+			route.Get("/accounts", accounts.Index)
+			route.Post("/accounts", accounts.Store)
+			route.Get("/accounts/{id}", accounts.Show)
+			route.Patch("/accounts/{id}", accounts.Update)
+			route.Post("/accounts/{id}/reconcile", reconciliations.Store)
+			route.Post("/transactions", transactions.Store)
+			route.Patch("/transactions/{id}", transactions.Update)
+			route.Delete("/transactions/{id}", transactions.Destroy)
+			route.Post("/transfers", transfers.Store)
+
+			route.Get("/settings", settings.Show)
+			route.Post("/category-groups", categorygroups.Store)
+			route.Patch("/category-groups/{id}", categorygroups.Update)
+			route.Post("/categories", categories.Store)
+			route.Patch("/categories/{id}", categories.Update)
+			route.Post("/tokens", tokens.Store)
+		})
 
 		route.Middleware(users.AdminOnly{}).Group(func(route *routing.Router) {
 			route.Get("/admin", users.Index)

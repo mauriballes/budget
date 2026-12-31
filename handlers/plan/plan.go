@@ -18,22 +18,22 @@ type Activity struct {
 }
 
 func Show(r *web.Request) *web.Response {
-	uid, month := pages.UserID(r), pages.Month(r)
-	groups, err := pages.Groups(r, uid, month)
+	bid, month := pages.BudgetID(r), pages.Month(r)
+	groups, err := pages.Groups(r, bid, month)
 	if err != nil {
 		return web.Fail(err)
 	}
 	return inertia.Render("Plan", inertia.Props{
 		"groups": groups,
 		"due": inertia.Lazy(func(ctx context.Context) ([]ledger.DuePayment, error) {
-			return ledger.DuePayments(ctx, uid, time.Now())
+			return ledger.DuePayments(ctx, bid, time.Now())
 		}),
 		"activity": inertia.Optional(func(ctx context.Context) (*Activity, error) {
 			id, err := strconv.ParseInt(r.URL.Query().Get("activity"), 10, 64)
 			if err != nil {
 				return nil, nil
 			}
-			transactions, err := ledger.CategoryActivity(ctx, uid, id, month)
+			transactions, err := ledger.CategoryActivity(ctx, bid, id, month)
 			return &Activity{CategoryID: id, Transactions: transactions}, err
 		}),
 	})

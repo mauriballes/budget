@@ -11,12 +11,12 @@ import (
 )
 
 func Index(r *web.Request) *web.Response {
-	uid := pages.UserID(r)
-	drafts, err := ledger.ListDrafts(r, uid)
+	bid := pages.BudgetID(r)
+	drafts, err := ledger.ListDrafts(r, bid)
 	if err != nil {
 		return web.Fail(err)
 	}
-	categories, err := pages.OrEmpty(ledger.ListCategories(r, uid))
+	categories, err := pages.OrEmpty(ledger.ListCategories(r, bid))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -28,8 +28,8 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	uid := pages.UserID(r)
-	draft, err := ledger.GetDraft(r, uid, id)
+	bid := pages.BudgetID(r)
+	draft, err := ledger.GetDraft(r, bid, id)
 	if errors.Is(err, ledger.ErrNotFound) {
 		return pages.NotFound("Draft not found.")
 	}
@@ -39,7 +39,7 @@ func Show(r *web.Request) *web.Response {
 	if draft.Status != "pending" {
 		draft = nil
 	}
-	groups, err := pages.Groups(r, uid, pages.Month(r))
+	groups, err := pages.Groups(r, bid, pages.Month(r))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -55,7 +55,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := ledger.DeleteDraft(r, pages.UserID(r), id); err != nil {
+	if err := ledger.DeleteDraft(r, pages.BudgetID(r), id); err != nil {
 		return pages.Invalid("draft", err)
 	}
 	pages.Toast(r, "Draft dismissed")

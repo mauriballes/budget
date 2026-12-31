@@ -10,6 +10,19 @@ export type User = {
 	is_admin: boolean;
 };
 
+export type Budget = { id: number; name: string; access: 'owner' | 'edit' | 'view'; owner_email: string };
+
+export type Member = { user_id: number; email: string; access: 'edit' | 'view' };
+
+export type Invitation = {
+	id: number;
+	budget_name: string;
+	owner_email: string;
+	email: string;
+	access: 'edit' | 'view';
+	expires_at: string;
+};
+
 export type ManagedUser = User & { status: 'pending' | 'active' | 'rejected' };
 
 export type Account = {
@@ -86,4 +99,12 @@ export type ConfirmResult = {
 	account_name: string;
 };
 
-export type Token = { id: number; name: string; prefix: string; permission: 'notes' | 'full'; created_at: string };
+export type Token = {
+	id: number;
+	name: string;
+	prefix: string;
+	permission: 'notes' | 'full';
+	created_at: string;
+	budget_id: number;
+	budget_name: string;
+};

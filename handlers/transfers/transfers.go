@@ -20,11 +20,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	uid := pages.UserID(r)
-	if err := ledger.Transfer(r, uid, form.FromAccountID, form.ToAccountID, form.Amount, form.Date, form.Memo); err != nil {
+	bid := pages.BudgetID(r)
+	if err := ledger.Transfer(r, bid, form.FromAccountID, form.ToAccountID, form.Amount, form.Date, form.Memo); err != nil {
 		return pages.Invalid("to_account_id", err)
 	}
-	from, err := ledger.GetAccount(r, uid, form.FromAccountID)
+	from, err := ledger.GetAccount(r, bid, form.FromAccountID)
 	if err != nil {
 		return web.Fail(err)
 	}

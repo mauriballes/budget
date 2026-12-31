@@ -47,8 +47,8 @@ type CategoryEdit struct {
 	GoalDate string
 }
 
-func CreateGroup(ctx context.Context, userID int64, name string) (*Group, error) {
-	res, err := db.From(ctx).ExecContext(ctx, `INSERT INTO category_groups (user_id, name, sort) VALUES (?, ?, 0)`, userID, name)
+func CreateGroup(ctx context.Context, budgetID int64, name string) (*Group, error) {
+	res, err := db.From(ctx).ExecContext(ctx, `INSERT INTO category_groups (budget_id, name, sort) VALUES (?, ?, 0)`, budgetID, name)
 	if err != nil {
 		return nil, err
 	}
@@ -56,13 +56,13 @@ func CreateGroup(ctx context.Context, userID int64, name string) (*Group, error)
 	return &Group{ID: id, Name: name, Categories: []Category{}}, nil
 }
 
-func CreateCategory(ctx context.Context, userID, groupID int64, name, currency string) (*Category, error) {
+func CreateCategory(ctx context.Context, budgetID, groupID int64, name, currency string) (*Category, error) {
 	c, err := money.ParseCurrency(currency)
 	if err != nil {
 		return nil, err
 	}
 	var gid int64
-	err = db.From(ctx).QueryRowContext(ctx, `SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, groupID, userID).Scan(&gid)
+	err = db.From(ctx).QueryRowContext(ctx, `SELECT id FROM category_groups WHERE id = ? AND budget_id = ?`, groupID, budgetID).Scan(&gid)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -70,8 +70,8 @@ func CreateCategory(ctx context.Context, userID, groupID int64, name, currency s
 		return nil, err
 	}
 	res, err := db.From(ctx).ExecContext(ctx,
-		`INSERT INTO categories (user_id, group_id, name, currency, sort) VALUES (?, ?, ?, ?, 0)`,
-		userID, groupID, name, string(c),
+		`INSERT INTO categories (budget_id, group_id, name, currency, sort) VALUES (?, ?, ?, ?, 0)`,
+		budgetID, groupID, name, string(c),
 	)
 	if err != nil {
 		return nil, err
@@ -80,11 +80,11 @@ func CreateCategory(ctx context.Context, userID, groupID int64, name, currency s
 	return &Category{ID: id, GroupID: groupID, Name: name, Currency: string(c)}, nil
 }
 
-func GetCategory(ctx context.Context, userID, id int64) (*Category, error) {
+func GetCategory(ctx context.Context, budgetID, id int64) (*Category, error) {
 	var c Category
 	err := db.From(ctx).QueryRowContext(ctx,
 		`SELECT id, group_id, name, currency, hidden, target, due_day,
-		 goal, goal_date, goal_start, goal_activity_before, goal_assigned_before FROM categories WHERE id = ? AND user_id = ?`, id, userID,
+		 goal, goal_date, goal_start, goal_activity_before, goal_assigned_before FROM categories WHERE id = ? AND budget_id = ?`, id, budgetID,
 	).Scan(&c.ID, &c.GroupID, &c.Name, &c.Currency, &c.Hidden, &c.Target, &c.DueDay,
 		&c.Goal, &c.GoalDate, &c.goalStart.month, &c.goalStart.activityBefore, &c.goalStart.assignedBefore)
 	if err != nil {
@@ -96,9 +96,9 @@ func GetCategory(ctx context.Context, userID, id int64) (*Category, error) {
 	return &c, nil
 }
 
-func ListCategories(ctx context.Context, userID int64) ([]Category, error) {
+func ListCategories(ctx context.Context, budgetID int64) ([]Category, error) {
 	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, group_id, name, currency, hidden, target, due_day,
-		 goal, goal_date, goal_start, goal_activity_before, goal_assigned_before FROM categories WHERE user_id = ? ORDER BY id`, userID)
+		 goal, goal_date, goal_start, goal_activity_before, goal_assigned_before FROM categories WHERE budget_id = ? ORDER BY id`, budgetID)
 	if err != nil {
 		return nil, err
 	}
@@ -118,25 +118,25 @@ func ListCategories(ctx context.Context, userID int64) ([]Category, error) {
 	return out, rows.Err()
 }
 
-func Assign(ctx context.Context, userID, categoryID int64, month string, amount int64) error {
+func Assign(ctx context.Context, budgetID, categoryID int64, month string, amount int64) error {
 	if !validMonth(month) {
 		return fmt.Errorf("month must be YYYY-MM")
 	}
-	if _, err := GetCategory(ctx, userID, categoryID); err != nil {
+	if _, err := GetCategory(ctx, budgetID, categoryID); err != nil {
 		return err
 	}
-	return insertAssignment(ctx, userID, categoryID, month, amount)
+	return insertAssignment(ctx, budgetID, categoryID, month, amount)
 }
 
-func insertAssignment(ctx context.Context, userID, categoryID int64, month string, amount int64) error {
+func insertAssignment(ctx context.Context, budgetID, categoryID int64, month string, amount int64) error {
 	_, err := db.From(ctx).ExecContext(ctx,
-		`INSERT INTO assignments (user_id, category_id, month, amount, created_at) VALUES (?, ?, ?, ?, ?)`,
-		userID, categoryID, month, amount, now(),
+		`INSERT INTO assignments (budget_id, category_id, month, amount, created_at) VALUES (?, ?, ?, ?, ?)`,
+		budgetID, categoryID, month, amount, now(),
 	)
 	return err
 }
 
-func Cover(ctx context.Context, userID, fromID, toID int64, month string, amount int64) error {
+func Cover(ctx context.Context, budgetID, fromID, toID int64, month string, amount int64) error {
 	if amount <= 0 {
 		return fmt.Errorf("cover amount must be positive")
 	}
@@ -146,11 +146,11 @@ func Cover(ctx context.Context, userID, fromID, toID int64, month string, amount
 	if fromID == toID {
 		return fmt.Errorf("cover needs two different categories")
 	}
-	from, err := GetCategory(ctx, userID, fromID)
+	from, err := GetCategory(ctx, budgetID, fromID)
 	if err != nil {
 		return err
 	}
-	to, err := GetCategory(ctx, userID, toID)
+	to, err := GetCategory(ctx, budgetID, toID)
 	if err != nil {
 		return err
 	}
@@ -158,19 +158,19 @@ func Cover(ctx context.Context, userID, fromID, toID int64, month string, amount
 		return fmt.Errorf("cover must be same currency")
 	}
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if err := insertAssignment(ctx, userID, fromID, month, -amount); err != nil {
+		if err := insertAssignment(ctx, budgetID, fromID, month, -amount); err != nil {
 			return err
 		}
-		return insertAssignment(ctx, userID, toID, month, amount)
+		return insertAssignment(ctx, budgetID, toID, month, amount)
 	})
 }
 
-func RenameGroup(ctx context.Context, userID, groupID int64, name string) (*Group, error) {
+func RenameGroup(ctx context.Context, budgetID, groupID int64, name string) (*Group, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, fmt.Errorf("name is required")
 	}
-	res, err := db.From(ctx).ExecContext(ctx, `UPDATE category_groups SET name = ? WHERE id = ? AND user_id = ?`, name, groupID, userID)
+	res, err := db.From(ctx).ExecContext(ctx, `UPDATE category_groups SET name = ? WHERE id = ? AND budget_id = ?`, name, groupID, budgetID)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func RenameGroup(ctx context.Context, userID, groupID int64, name string) (*Grou
 	return &Group{ID: groupID, Name: name, Categories: []Category{}}, nil
 }
 
-func UpdateCategory(ctx context.Context, userID, categoryID int64, edit CategoryEdit) (*Category, error) {
+func UpdateCategory(ctx context.Context, budgetID, categoryID int64, edit CategoryEdit) (*Category, error) {
 	edit.Name = strings.TrimSpace(edit.Name)
 	if edit.Name == "" {
 		return nil, fmt.Errorf("name is required")
@@ -194,7 +194,7 @@ func UpdateCategory(ctx context.Context, userID, categoryID int64, edit Category
 	if edit.DueDay > 0 && edit.Target == 0 {
 		return nil, fmt.Errorf("a due day needs a monthly target")
 	}
-	c, err := GetCategory(ctx, userID, categoryID)
+	c, err := GetCategory(ctx, budgetID, categoryID)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +203,7 @@ func UpdateCategory(ctx context.Context, userID, categoryID int64, edit Category
 		return nil, err
 	}
 	var gid int64
-	if err := db.From(ctx).QueryRowContext(ctx, `SELECT id FROM category_groups WHERE id = ? AND user_id = ?`, edit.GroupID, userID).Scan(&gid); err != nil {
+	if err := db.From(ctx).QueryRowContext(ctx, `SELECT id FROM category_groups WHERE id = ? AND budget_id = ?`, edit.GroupID, budgetID).Scan(&gid); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -213,25 +213,25 @@ func UpdateCategory(ctx context.Context, userID, categoryID int64, edit Category
 	if edit.Goal == 0 {
 		start = goalStart{}
 	} else if c.Goal == 0 {
-		if start, err = startGoal(ctx, userID, categoryID, today[:7]); err != nil {
+		if start, err = startGoal(ctx, budgetID, categoryID, today[:7]); err != nil {
 			return nil, err
 		}
 	}
 	if _, err := db.From(ctx).ExecContext(ctx,
 		`UPDATE categories SET name = ?, group_id = ?, target = ?, due_day = ?,
 		 goal = ?, goal_date = ?, goal_start = ?, goal_activity_before = ?, goal_assigned_before = ?
-		 WHERE id = ? AND user_id = ?`,
+		 WHERE id = ? AND budget_id = ?`,
 		edit.Name, edit.GroupID, edit.Target, edit.DueDay,
 		edit.Goal, edit.GoalDate, start.month, start.activityBefore, start.assignedBefore,
-		categoryID, userID,
+		categoryID, budgetID,
 	); err != nil {
 		return nil, err
 	}
-	return GetCategory(ctx, userID, categoryID)
+	return GetCategory(ctx, budgetID, categoryID)
 }
 
-func SetCategoryHidden(ctx context.Context, userID, categoryID int64, hidden bool) error {
-	res, err := db.From(ctx).ExecContext(ctx, `UPDATE categories SET hidden = ? WHERE id = ? AND user_id = ?`, hidden, categoryID, userID)
+func SetCategoryHidden(ctx context.Context, budgetID, categoryID int64, hidden bool) error {
+	res, err := db.From(ctx).ExecContext(ctx, `UPDATE categories SET hidden = ? WHERE id = ? AND budget_id = ?`, hidden, categoryID, budgetID)
 	if err != nil {
 		return err
 	}

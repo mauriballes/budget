@@ -13,7 +13,7 @@ import (
 )
 
 func ListAccounts(r *web.Request) *web.Response {
-	accts, err := ledger.ListAccounts(r, userID(r))
+	accts, err := ledger.ListAccounts(r, budgetID(r))
 	if err != nil {
 		return Fail(err)
 	}
@@ -31,7 +31,7 @@ func CreateAccount(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	a, err := ledger.CreateAccount(r, userID(r), body.Name, body.Type, body.Currency, body.StartingBalance, body.Date)
+	a, err := ledger.CreateAccount(r, budgetID(r), body.Name, body.Type, body.Currency, body.StartingBalance, body.Date)
 	if err != nil {
 		return Fail(err)
 	}
@@ -48,7 +48,7 @@ func UpdateAccount(r *web.Request) *web.Response {
 	if body.Closed == nil {
 		return Fail(fmt.Errorf("closed is required"))
 	}
-	a, err := ledger.SetAccountClosed(r, userID(r), pathID(r), *body.Closed)
+	a, err := ledger.SetAccountClosed(r, budgetID(r), pathID(r), *body.Closed)
 	if err != nil {
 		return Fail(err)
 	}
@@ -56,7 +56,7 @@ func UpdateAccount(r *web.Request) *web.Response {
 }
 
 func ListTransactions(r *web.Request) *web.Response {
-	txns, err := ledger.ListTransactions(r, userID(r), pathID(r))
+	txns, err := ledger.ListTransactions(r, budgetID(r), pathID(r))
 	if err != nil {
 		return Fail(err)
 	}
@@ -71,10 +71,10 @@ func Reconcile(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	if err := ledger.Reconcile(r, userID(r), pathID(r), body.Balance, body.Date); err != nil {
+	if err := ledger.Reconcile(r, budgetID(r), pathID(r), body.Balance, body.Date); err != nil {
 		return Fail(err)
 	}
-	a, err := ledger.GetAccount(r, userID(r), pathID(r))
+	a, err := ledger.GetAccount(r, budgetID(r), pathID(r))
 	if err != nil {
 		return Fail(err)
 	}
@@ -107,7 +107,7 @@ func CreateTransaction(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	t, err := ledger.AddTransaction(r, userID(r), body.transaction(0))
+	t, err := ledger.AddTransaction(r, budgetID(r), body.transaction(0))
 	if err != nil {
 		return Fail(err)
 	}
@@ -119,9 +119,9 @@ func UpdateTransaction(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	uid, id := userID(r), pathID(r)
+	bid, id := budgetID(r), pathID(r)
 	t, err := db.TransactionValue(r, func(ctx context.Context) (*ledger.Transaction, error) {
-		current, err := ledger.GetTransaction(ctx, uid, id)
+		current, err := ledger.GetTransaction(ctx, bid, id)
 		if err != nil {
 			return nil, err
 		}
@@ -129,7 +129,7 @@ func UpdateTransaction(r *web.Request) *web.Response {
 		if err := json.Unmarshal(sent, &fields); err != nil {
 			return nil, err
 		}
-		return ledger.UpdateTransaction(ctx, uid, fields.transaction(id))
+		return ledger.UpdateTransaction(ctx, bid, fields.transaction(id))
 	})
 	if err != nil {
 		return Fail(err)
@@ -138,7 +138,7 @@ func UpdateTransaction(r *web.Request) *web.Response {
 }
 
 func DeleteTransaction(r *web.Request) *web.Response {
-	if err := ledger.DeleteTransaction(r, userID(r), pathID(r)); err != nil {
+	if err := ledger.DeleteTransaction(r, budgetID(r), pathID(r)); err != nil {
 		return Fail(err)
 	}
 	return web.NoContent()
@@ -155,7 +155,7 @@ func CreateTransfer(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	if err := ledger.Transfer(r, userID(r), body.FromAccountID, body.ToAccountID, body.Amount, body.Date, body.Memo); err != nil {
+	if err := ledger.Transfer(r, budgetID(r), body.FromAccountID, body.ToAccountID, body.Amount, body.Date, body.Memo); err != nil {
 		return Fail(err)
 	}
 	return JSON(http.StatusCreated, map[string]string{"ok": "true"})

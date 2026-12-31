@@ -93,7 +93,7 @@ func configureMiddleware(m *laravel.Middleware, cfg *config.Config) {
 		m.Global.Replace(middleware.TrustHosts{Hosts: []string{"*"}})
 	}
 	m.Web.Remove(middleware.ValidateCSRFToken{})
-	m.Web.Append(appmiddleware.CSRFUnlessBearer{}, auth.Session[models.User]{})
+	m.Web.Append(appmiddleware.CSRFUnlessBearer{}, auth.Session[models.User]{}, appmiddleware.SessionBudget{})
 	m.Web.Append(inertia.Middleware{
 		Share:          pages.Share,
 		ErrorPage:      "Error",

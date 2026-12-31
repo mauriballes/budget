@@ -9,6 +9,7 @@
 	import * as Card from '#components/ui/card/index.js';
 	import { formatMoney } from '#lib/money.js';
 	import { toastErrors } from '#lib/notify.js';
+	import { shared } from '#lib/shared.svelte.js';
 	import type { Account, Category, Transaction } from '#lib/types.js';
 
 	let { account, transactions, categories }: { account: Account; transactions: Transaction[]; categories: Category[] } = $props();
@@ -36,15 +37,17 @@
 				<span class="capitalize">{account.type}</span> · {account.currency}
 				{#if account.closed}<Badge variant="outline" class="ml-1">Closed</Badge>{/if}
 			</p>
-			<Button size="sm" variant="outline" onclick={toggleClosed}>
-				{account.closed ? 'Reopen account' : 'Close account'}
-			</Button>
+			{#if shared.canEdit}
+				<Button size="sm" variant="outline" onclick={toggleClosed}>
+					{account.closed ? 'Reopen account' : 'Close account'}
+				</Button>
+			{/if}
 		</div>
 	</div>
 
 	{#if account.closed}
-		<p class="text-muted-foreground text-sm">This account is closed. Reopen it to add transactions or reconcile.</p>
-	{:else}
+		<p class="text-muted-foreground text-sm">This account is closed.{shared.canEdit ? ' Reopen it to add transactions or reconcile.' : ''}</p>
+	{:else if shared.canEdit}
 		<Card.Root>
 			<Card.Header><Card.Title>Add transaction</Card.Title></Card.Header>
 			<Card.Content>
@@ -53,9 +56,9 @@
 		</Card.Root>
 	{/if}
 
-	<RegisterTable {transactions} {categories} editable={!account.closed} />
+	<RegisterTable {transactions} {categories} editable={shared.canEdit && !account.closed} />
 
-	{#if !account.closed}
+	{#if shared.canEdit && !account.closed}
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Reconcile</Card.Title>

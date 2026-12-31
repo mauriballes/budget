@@ -21,11 +21,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	uid := pages.UserID(r)
-	if err := ledger.Reconcile(r, uid, id, form.Balance, form.Date); err != nil {
+	bid := pages.BudgetID(r)
+	if err := ledger.Reconcile(r, bid, id, form.Balance, form.Date); err != nil {
 		return pages.Invalid("balance", err)
 	}
-	account, err := ledger.GetAccount(r, uid, id)
+	account, err := ledger.GetAccount(r, bid, id)
 	if err != nil {
 		return web.Fail(err)
 	}

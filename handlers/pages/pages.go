@@ -19,22 +19,29 @@ import (
 	"app/models"
 )
 
+const SessionBudgetKey = "budget_id"
+
 func Share(r *web.Request) (inertia.Props, error) {
 	month := Month(r)
 	user := models.CurrentUser(r)
 	if user == nil {
 		return inertia.Props{"auth.user": nil, "month": month}, nil
 	}
+	budget := models.CurrentBudget(r)
 	return inertia.Props{
+		"budget": budget,
+		"budgets": inertia.Lazy(func(ctx context.Context) ([]ledger.Budget, error) {
+			return ledger.ListBudgets(ctx, user.ID)
+		}),
 		"auth.user": map[string]any{"id": user.ID, "email": user.Email, "is_admin": user.IsAdmin},
 		"month":     month,
 		"accounts": inertia.Lazy(func(ctx context.Context) ([]ledger.Account, error) {
-			return OrEmpty(ledger.ListAccounts(ctx, user.ID))
+			return OrEmpty(ledger.ListAccounts(ctx, budget.ID))
 		}),
 		"readyToAssign": inertia.Lazy(func(ctx context.Context) ([]money.Balance, error) {
 			out := []money.Balance{}
 			for _, cur := range []money.Currency{money.BOB, money.USD} {
-				amount, err := ledger.ReadyToAssign(ctx, user.ID, string(cur))
+				amount, err := ledger.ReadyToAssign(ctx, budget.ID, string(cur))
 				if err != nil {
 					return nil, err
 				}
@@ -43,7 +50,7 @@ func Share(r *web.Request) (inertia.Props, error) {
 			return out, nil
 		}),
 		"inboxCount": inertia.Lazy(func(ctx context.Context) (int, error) {
-			drafts, err := ledger.ListDrafts(ctx, user.ID)
+			drafts, err := ledger.ListDrafts(ctx, budget.ID)
 			return len(drafts), err
 		}),
 	}, nil
@@ -58,8 +65,8 @@ func Month(r *web.Request) string {
 	return time.Now().In(actions.LaPaz()).Format("2006-01")
 }
 
-func Groups(ctx context.Context, userID int64, month string) ([]ledger.Group, error) {
-	plan, err := ledger.MonthPlan(ctx, userID, month)
+func Groups(ctx context.Context, budgetID int64, month string) ([]ledger.Group, error) {
+	plan, err := ledger.MonthPlan(ctx, budgetID, month)
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +80,15 @@ func NotFound(message string) *web.Response {
 
 func UserID(r *web.Request) int64 {
 	return models.CurrentUser(r).ID
+}
+
+func BudgetID(r *web.Request) int64 {
+	return models.CurrentBudget(r).ID
+}
+
+func OpenBudget(r *web.Request, budget *ledger.Budget) *web.Response {
+	r.Session().Put(SessionBudgetKey, budget.ID)
+	return web.Redirect("/")
 }
 
 func Invalid(field string, err error) *web.Response {

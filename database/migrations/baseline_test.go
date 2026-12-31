@@ -112,9 +112,9 @@ func TestALegacyDatabaseIsAdoptedWithItsRowsUntouched(t *testing.T) {
 
 func TestPartialOrUnknownDatabasesAreRefused(t *testing.T) {
 	cases := map[string]string{
-		"legacy v1 only": `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY); INSERT INTO schema_migrations VALUES (1); CREATE TABLE users (id INTEGER PRIMARY KEY);`,
+		"legacy v1 only":                      `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY); INSERT INTO schema_migrations VALUES (1); CREATE TABLE users (id INTEGER PRIMARY KEY);`,
 		"v1 and v2 recorded, columns missing": `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY); INSERT INTO schema_migrations VALUES (1), (2); CREATE TABLE users (id INTEGER PRIMARY KEY);`,
-		"someone else's tables": `CREATE TABLE posts (id INTEGER PRIMARY KEY);`,
+		"someone else's tables":               `CREATE TABLE posts (id INTEGER PRIMARY KEY);`,
 	}
 	for name, setup := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -132,5 +132,45 @@ func TestPartialOrUnknownDatabasesAreRefused(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestExistingRowsMoveIntoTheirOwnersFirstBudget(t *testing.T) {
+	dir := t.TempDir()
+	legacy, err := legacydb.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{
+		`INSERT INTO users (id, email, password_hash, status, created_at) VALUES (3, 'a@x.test', 'h', 'active', 't'), (8, 'b@x.test', 'h', 'pending', 't')`,
+		`INSERT INTO accounts (id, user_id, name, type, currency, created_at) VALUES (1, 8, 'B', 'cash', 'BOB', 't'), (2, 3, 'A', 'cash', 'BOB', 't')`,
+		`INSERT INTO category_groups (id, user_id, name) VALUES (1, 8, 'B'), (2, 3, 'A')`,
+		`INSERT INTO categories (id, user_id, group_id, name, currency) VALUES (1, 8, 1, 'B', 'BOB'), (2, 3, 2, 'A', 'BOB')`,
+		`INSERT INTO transactions (id, user_id, account_id, category_id, amount, currency, date, kind, created_at) VALUES (1, 8, 1, 1, -5, 'BOB', '2026-11-01', 'outflow', 't'), (2, 3, 2, 2, -7, 'BOB', '2026-11-01', 'outflow', 't')`,
+		`INSERT INTO assignments (id, user_id, category_id, month, amount, created_at) VALUES (1, 8, 1, '2026-11', 5, 't'), (2, 3, 2, '2026-11', 7, 't')`,
+		`INSERT INTO drafts (id, user_id, raw_text, status, created_at) VALUES (1, 8, 'B', 'pending', 't'), (2, 3, 'A', 'pending', 't')`,
+		`INSERT INTO agent_tokens (id, user_id, name, token_hash, prefix, created_at) VALUES (1, 8, 'B', 'hb', 'p', 't'), (2, 3, 'A', 'ha', 'p', 't')`,
+	} {
+		if _, err := legacy.Exec(sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	legacy.Close()
+	if err := migrate(t, dir); err != nil {
+		t.Fatal(err)
+	}
+	conn := open(t, dir)
+	if n := count(t, conn, `SELECT COUNT(*) FROM budgets`); n != 2 {
+		t.Fatalf("budgets = %d, want one per user", n)
+	}
+	for _, table := range []string{"accounts", "category_groups", "categories", "transactions", "assignments", "drafts", "agent_tokens"} {
+		for id, owner := range map[int]int{1: 8, 2: 3} {
+			if n := count(t, conn, `SELECT b.user_id FROM `+table+` x JOIN budgets b ON b.id = x.budget_id WHERE x.id = ?`, id); n != owner {
+				t.Errorf("%s row %d belongs to user %d, want %d", table, id, n, owner)
+			}
+		}
+	}
+	if n := count(t, conn, `SELECT COUNT(*) FROM pragma_foreign_key_check`); n != 0 {
+		t.Fatalf("%d broken references", n)
 	}
 }

@@ -31,6 +31,15 @@ func member(t *testing.T, ctx context.Context, email string) *models.User {
 	return &models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status, IsAdmin: u.IsAdmin}
 }
 
+func budgetOf(t *testing.T, ctx context.Context, user *models.User) int64 {
+	t.Helper()
+	budget, err := ledger.FirstBudget(ctx, user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return budget.ID
+}
+
 func TestGuestsAreSentToLogin(t *testing.T) {
 	client := tests.New(t)
 	for _, path := range []string{"/", "/inbox", "/accounts", "/settings", "/admin"} {
@@ -75,12 +84,12 @@ func TestPagesShowOnlyTheSignedInUsersData(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	alice, bob := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com")
-	acct, err := ledger.CreateAccount(ctx, alice.ID, "Wallet", "cash", "BOB", 5000, "2026-11-01")
+	acct, err := ledger.CreateAccount(ctx, budgetOf(t, ctx, alice), "Wallet", "cash", "BOB", 5000, "2026-11-01")
 	if err != nil {
 		t.Fatal(err)
 	}
 	amount, currency := int64(4000), "BOB"
-	draft, err := ledger.InsertDraft(ctx, alice.ID, "almuerzo 40 bs", &amount, &currency, nil, nil, nil)
+	draft, err := ledger.InsertDraft(ctx, budgetOf(t, ctx, alice), "almuerzo 40 bs", &amount, &currency, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +111,11 @@ func TestPlanActivityListsOneCategorysMonth(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	alice, bob := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com")
-	wallet, _ := ledger.CreateAccount(ctx, alice.ID, "Wallet", "cash", "BOB", 100000, "2026-11-01")
-	bank, _ := ledger.CreateAccount(ctx, alice.ID, "Bank", "checking", "BOB", 100000, "2026-11-01")
-	group, _ := ledger.CreateGroup(ctx, alice.ID, "Everyday")
-	food, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Food", "BOB")
-	fun, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Fun", "BOB")
+	wallet, _ := ledger.CreateAccount(ctx, budgetOf(t, ctx, alice), "Wallet", "cash", "BOB", 100000, "2026-11-01")
+	bank, _ := ledger.CreateAccount(ctx, budgetOf(t, ctx, alice), "Bank", "checking", "BOB", 100000, "2026-11-01")
+	group, _ := ledger.CreateGroup(ctx, budgetOf(t, ctx, alice), "Everyday")
+	food, _ := ledger.CreateCategory(ctx, budgetOf(t, ctx, alice), group.ID, "Food", "BOB")
+	fun, _ := ledger.CreateCategory(ctx, budgetOf(t, ctx, alice), group.ID, "Fun", "BOB")
 	for _, spend := range []ledger.Transaction{
 		{AccountID: wallet.ID, CategoryID: &food.ID, Amount: -100, Date: "2026-10-31", Payee: "October"},
 		{AccountID: wallet.ID, CategoryID: &food.ID, Amount: -200, Date: "2026-11-01", Payee: "First day"},
@@ -114,7 +123,7 @@ func TestPlanActivityListsOneCategorysMonth(t *testing.T) {
 		{AccountID: wallet.ID, CategoryID: &food.ID, Amount: -400, Date: "2026-12-01", Payee: "December"},
 		{AccountID: wallet.ID, CategoryID: &fun.ID, Amount: -500, Date: "2026-11-15", Payee: "Cinema"},
 	} {
-		if _, err := ledger.AddTransaction(ctx, alice.ID, spend); err != nil {
+		if _, err := ledger.AddTransaction(ctx, budgetOf(t, ctx, alice), spend); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -139,25 +148,25 @@ func TestDuePaymentsAreTheOnesStillMissingMoney(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	alice, bob := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com")
-	bank, _ := ledger.CreateAccount(ctx, alice.ID, "Bank", "checking", "BOB", 100000, "2026-11-01")
-	group, _ := ledger.CreateGroup(ctx, alice.ID, "Bills")
+	bank, _ := ledger.CreateAccount(ctx, budgetOf(t, ctx, alice), "Bank", "checking", "BOB", 100000, "2026-11-01")
+	group, _ := ledger.CreateGroup(ctx, budgetOf(t, ctx, alice), "Bills")
 	bill := func(name string, dueDay int64, assigned map[string]int64) *ledger.Category {
-		c, err := ledger.CreateCategory(ctx, alice.ID, group.ID, name, "BOB")
+		c, err := ledger.CreateCategory(ctx, budgetOf(t, ctx, alice), group.ID, name, "BOB")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := ledger.UpdateCategory(ctx, alice.ID, c.ID, ledger.CategoryEdit{GroupID: group.ID, Name: name, Target: 5000, DueDay: dueDay}); err != nil {
+		if _, err := ledger.UpdateCategory(ctx, budgetOf(t, ctx, alice), c.ID, ledger.CategoryEdit{GroupID: group.ID, Name: name, Target: 5000, DueDay: dueDay}); err != nil {
 			t.Fatal(err)
 		}
 		for month, amount := range assigned {
-			if err := ledger.Assign(ctx, alice.ID, c.ID, month, amount); err != nil {
+			if err := ledger.Assign(ctx, budgetOf(t, ctx, alice), c.ID, month, amount); err != nil {
 				t.Fatal(err)
 			}
 		}
 		return c
 	}
 	loan := bill("Loan", 20, nil)
-	if _, err := ledger.AddTransaction(ctx, alice.ID, ledger.Transaction{AccountID: bank.ID, CategoryID: &loan.ID, Amount: -5000, Date: "2026-12-19"}); err != nil {
+	if _, err := ledger.AddTransaction(ctx, budgetOf(t, ctx, alice), ledger.Transaction{AccountID: bank.ID, CategoryID: &loan.ID, Amount: -5000, Date: "2026-12-19"}); err != nil {
 		t.Fatal(err)
 	}
 	bill("Funded", 20, map[string]int64{"2026-12": 5000})
@@ -170,21 +179,21 @@ func TestDuePaymentsAreTheOnesStillMissingMoney(t *testing.T) {
 	bill("Eighth day", 6, map[string]int64{"2026-12": 5000})
 	bill("No due day", 0, nil)
 	hidden := bill("Hidden", 20, nil)
-	if err := ledger.SetCategoryHidden(ctx, alice.ID, hidden.ID, true); err != nil {
+	if err := ledger.SetCategoryHidden(ctx, budgetOf(t, ctx, alice), hidden.ID, true); err != nil {
 		t.Fatal(err)
 	}
 
 	lateOnThe29thInLaPaz := time.Date(2026, 12, 30, 3, 30, 0, 0, time.UTC)
 	for _, tc := range []struct {
-		user  int64
-		today time.Time
-		want  string
+		budget int64
+		today  time.Time
+		want   string
 	}{
-		{alice.ID, lateOnThe29thInLaPaz, "[2026-12-20 Loan 5000 2026-12-21 Partly 1 2026-12-28 Funded last month 5000 2026-12-31 Month end 5000 2027-01-01 Pets 5000 2027-01-05 Seventh day 5000]"},
-		{alice.ID, time.Date(2027, 2, 21, 12, 0, 0, 0, time.UTC), "[2027-02-01 Pets 5000 2027-02-02 Ahead 5000 2027-02-05 Seventh day 5000 2027-02-06 Eighth day 5000 2027-02-20 Loan 5000 2027-02-20 Funded 5000 2027-02-21 Partly 5000 2027-02-28 Funded last month 5000 2027-02-28 Month end 5000]"},
-		{bob.ID, lateOnThe29thInLaPaz, "[]"},
+		{budgetOf(t, ctx, alice), lateOnThe29thInLaPaz, "[2026-12-20 Loan 5000 2026-12-21 Partly 1 2026-12-28 Funded last month 5000 2026-12-31 Month end 5000 2027-01-01 Pets 5000 2027-01-05 Seventh day 5000]"},
+		{budgetOf(t, ctx, alice), time.Date(2027, 2, 21, 12, 0, 0, 0, time.UTC), "[2027-02-01 Pets 5000 2027-02-02 Ahead 5000 2027-02-05 Seventh day 5000 2027-02-06 Eighth day 5000 2027-02-20 Loan 5000 2027-02-20 Funded 5000 2027-02-21 Partly 5000 2027-02-28 Funded last month 5000 2027-02-28 Month end 5000]"},
+		{budgetOf(t, ctx, bob), lateOnThe29thInLaPaz, "[]"},
 	} {
-		due, err := ledger.DuePayments(ctx, tc.user, tc.today)
+		due, err := ledger.DuePayments(ctx, tc.budget, tc.today)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,7 +202,7 @@ func TestDuePaymentsAreTheOnesStillMissingMoney(t *testing.T) {
 			got = append(got, fmt.Sprintf("%s %s %d", p.Date, p.Name, p.Missing))
 		}
 		if fmt.Sprint(got) != tc.want {
-			t.Errorf("on %s user %d has due\n%v, want\n%s", tc.today, tc.user, got, tc.want)
+			t.Errorf("on %s budget %d has due\n%v, want\n%s", tc.today, tc.budget, got, tc.want)
 		}
 	}
 	client.ActingAs(bob).Get("/").AssertOK().AssertProp("due", []any{})
@@ -203,12 +212,12 @@ func TestACrossCurrencyCoverIsRejectedOnTheForm(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	alice := member(t, ctx, "alice@example.com")
-	group, err := ledger.CreateGroup(ctx, alice.ID, "Everyday")
+	group, err := ledger.CreateGroup(ctx, budgetOf(t, ctx, alice), "Everyday")
 	if err != nil {
 		t.Fatal(err)
 	}
-	food, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Food", "BOB")
-	fun, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Fun", "USD")
+	food, _ := ledger.CreateCategory(ctx, budgetOf(t, ctx, alice), group.ID, "Food", "BOB")
+	fun, _ := ledger.CreateCategory(ctx, budgetOf(t, ctx, alice), group.ID, "Fun", "USD")
 
 	client.ActingAs(alice).
 		From("/inbox").
@@ -221,13 +230,13 @@ func TestEditingATransactionMovesItToAnotherAccount(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	alice, bob := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com")
-	checking, _ := ledger.CreateAccount(ctx, alice.ID, "Checking", "checking", "BOB", 100000, "2026-11-01")
-	wallet, _ := ledger.CreateAccount(ctx, alice.ID, "Wallet", "cash", "BOB", 20000, "2026-11-01")
-	dollars, _ := ledger.CreateAccount(ctx, alice.ID, "Dollars", "savings", "USD", 5000, "2026-11-01")
-	group, _ := ledger.CreateGroup(ctx, alice.ID, "Everyday")
-	food, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Food", "BOB")
-	fun, _ := ledger.CreateCategory(ctx, alice.ID, group.ID, "Fun", "BOB")
-	spend, err := ledger.AddTransaction(ctx, alice.ID, ledger.Transaction{AccountID: checking.ID, CategoryID: &food.ID, Amount: -4000, Date: "2026-11-05", Payee: "Lunch"})
+	checking, _ := ledger.CreateAccount(ctx, budgetOf(t, ctx, alice), "Checking", "checking", "BOB", 100000, "2026-11-01")
+	wallet, _ := ledger.CreateAccount(ctx, budgetOf(t, ctx, alice), "Wallet", "cash", "BOB", 20000, "2026-11-01")
+	dollars, _ := ledger.CreateAccount(ctx, budgetOf(t, ctx, alice), "Dollars", "savings", "USD", 5000, "2026-11-01")
+	group, _ := ledger.CreateGroup(ctx, budgetOf(t, ctx, alice), "Everyday")
+	food, _ := ledger.CreateCategory(ctx, budgetOf(t, ctx, alice), group.ID, "Food", "BOB")
+	fun, _ := ledger.CreateCategory(ctx, budgetOf(t, ctx, alice), group.ID, "Fun", "BOB")
+	spend, err := ledger.AddTransaction(ctx, budgetOf(t, ctx, alice), ledger.Transaction{AccountID: checking.ID, CategoryID: &food.ID, Amount: -4000, Date: "2026-11-05", Payee: "Lunch"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +262,7 @@ func TestEditingATransactionMovesItToAnotherAccount(t *testing.T) {
 		AssertRedirect(fmt.Sprintf("/accounts/%d", checking.ID))
 
 	for id, want := range map[int64]int64{checking.ID: 100000, wallet.ID: 15000} {
-		a, err := ledger.GetAccount(ctx, alice.ID, id)
+		a, err := ledger.GetAccount(ctx, budgetOf(t, ctx, alice), id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -261,19 +270,19 @@ func TestEditingATransactionMovesItToAnotherAccount(t *testing.T) {
 			t.Errorf("%s balance = %d, want %d", a.Name, a.Balance, want)
 		}
 	}
-	moved, _ := ledger.ListTransactions(ctx, alice.ID, wallet.ID)
+	moved, _ := ledger.ListTransactions(ctx, budgetOf(t, ctx, alice), wallet.ID)
 	last := moved[len(moved)-1]
 	if last.ID != spend.ID || *last.CategoryID != fun.ID || last.Date != "2026-11-07" || last.Payee != "Cinema" || last.Memo != "with friends" || last.Kind != "outflow" {
 		t.Errorf("edited transaction = %+v", last)
 	}
-	if avail, _ := ledger.CategoryAvailable(ctx, alice.ID, food.ID, "2026-11"); avail != 0 {
+	if avail, _ := ledger.CategoryAvailable(ctx, budgetOf(t, ctx, alice), food.ID, "2026-11"); avail != 0 {
 		t.Errorf("Food available = %d, want 0 after the spend moved to Fun", avail)
 	}
 
-	if err := ledger.Transfer(ctx, alice.ID, checking.ID, wallet.ID, 1000, "2026-11-08", ""); err != nil {
+	if err := ledger.Transfer(ctx, budgetOf(t, ctx, alice), checking.ID, wallet.ID, 1000, "2026-11-08", ""); err != nil {
 		t.Fatal(err)
 	}
-	rows, _ := ledger.ListTransactions(ctx, alice.ID, checking.ID)
+	rows, _ := ledger.ListTransactions(ctx, budgetOf(t, ctx, alice), checking.ID)
 	transfer := rows[len(rows)-1]
 	client.ActingAs(alice).From("/accounts").Patch(fmt.Sprintf("/transactions/%d", transfer.ID), edit(checking.ID, fun.ID, "-2000")).
 		AssertInvalidMessage("amount", "transfers and reconciliations can't be changed")
@@ -282,10 +291,10 @@ func TestEditingATransactionMovesItToAnotherAccount(t *testing.T) {
 
 	client.ActingAs(bob).From("/accounts").Delete(path).AssertInvalidMessage("amount", "not found")
 	client.ActingAs(alice).From("/accounts").Delete(path).AssertRedirect("/accounts")
-	if w, _ := ledger.GetAccount(ctx, alice.ID, wallet.ID); w.Balance != 21000 {
+	if w, _ := ledger.GetAccount(ctx, budgetOf(t, ctx, alice), wallet.ID); w.Balance != 21000 {
 		t.Errorf("Wallet balance = %d, want 21000 after deleting the spend", w.Balance)
 	}
-	if avail, _ := ledger.CategoryAvailable(ctx, alice.ID, fun.ID, "2026-11"); avail != 0 {
+	if avail, _ := ledger.CategoryAvailable(ctx, budgetOf(t, ctx, alice), fun.ID, "2026-11"); avail != 0 {
 		t.Errorf("Fun available = %d, want 0 after deleting the spend", avail)
 	}
 	client.ActingAs(alice).From("/accounts").Delete(path).AssertInvalidMessage("amount", "not found")

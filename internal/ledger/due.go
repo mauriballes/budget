@@ -17,14 +17,14 @@ type DuePayment struct {
 	Date       string `json:"date"`
 }
 
-func DuePayments(ctx context.Context, userID int64, today time.Time) ([]DuePayment, error) {
+func DuePayments(ctx context.Context, budgetID int64, today time.Time) ([]DuePayment, error) {
 	today = today.In(laPaz())
 	horizon := today.AddDate(0, 0, dueSoonDays)
 	months := []string{today.Format("2006-01")}
 	if next := horizon.Format("2006-01"); next != months[0] {
 		months = append(months, next)
 	}
-	categories, err := ListCategories(ctx, userID)
+	categories, err := ListCategories(ctx, budgetID)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func DuePayments(ctx context.Context, userID int64, today time.Time) ([]DuePayme
 			if date > horizon.Format("2006-01-02") {
 				continue
 			}
-			assigned, err := assignedInMonth(ctx, userID, c.ID, month)
+			assigned, err := assignedInMonth(ctx, budgetID, c.ID, month)
 			if err != nil {
 				return nil, err
 			}

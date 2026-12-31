@@ -23,13 +23,17 @@ func setup(t *testing.T) context.Context {
 	return tests.New(t).Context()
 }
 
-func user(t *testing.T, ctx context.Context, email string) int64 {
+func emptyBudget(t *testing.T, ctx context.Context, email string) int64 {
 	t.Helper()
 	u, err := auth.Register(ctx, email, "password1", "a@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return u.ID
+	budget, err := ledger.FirstBudget(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return budget.ID
 }
 
 func fetch(t *testing.T, change func(*ynab.Plan)) *ynab.Plan {
@@ -61,8 +65,8 @@ func fetch(t *testing.T, change func(*ynab.Plan)) *ynab.Plan {
 
 func TestImportMatchesYNAB(t *testing.T) {
 	ctx := setup(t)
-	uid := user(t, ctx, "me@example.com")
-	rep, err := ynab.Import(ctx, uid, []*ynab.Plan{fetch(t, nil)}, march, false)
+	budgetID := emptyBudget(t, ctx, "me@example.com")
+	rep, err := ynab.Import(ctx, budgetID, []*ynab.Plan{fetch(t, nil)}, march, false)
 	if err != nil || !rep.Committed || len(rep.Differences) != 0 {
 		t.Fatalf("import: %v %+v", err, rep)
 	}
@@ -75,12 +79,12 @@ func TestImportMatchesYNAB(t *testing.T) {
 		}
 	}
 
-	accts, _ := ledger.ListAccounts(ctx, uid)
+	accts, _ := ledger.ListAccounts(ctx, budgetID)
 	if len(accts) != 2 || accts[0].Name != "Bank" || accts[0].Balance != 225000/10 || accts[0].Closed ||
 		accts[1].Name != "Wallet" || !accts[1].Closed || accts[1].Balance != 0 {
 		t.Fatalf("accounts: %+v", accts)
 	}
-	plan, _ := ledger.MonthPlan(ctx, uid, "2026-03")
+	plan, _ := ledger.MonthPlan(ctx, budgetID, "2026-03")
 	got := map[string]ledger.Category{}
 	for _, g := range plan.Groups {
 		for _, cat := range g.Categories {
@@ -96,7 +100,7 @@ func TestImportMatchesYNAB(t *testing.T) {
 	if plan.ReadyToAssign[0].Currency != "BOB" || plan.ReadyToAssign[0].Amount != 25500 {
 		t.Fatalf("Ready to Assign: %+v", plan.ReadyToAssign)
 	}
-	txns, _ := ledger.ListTransactions(ctx, uid, accts[0].ID)
+	txns, _ := ledger.ListTransactions(ctx, budgetID, accts[0].ID)
 	var transfers, coop int
 	for _, x := range txns {
 		if x.Kind == "transfer" {
@@ -110,10 +114,10 @@ func TestImportMatchesYNAB(t *testing.T) {
 		t.Fatalf("bank register: %d transfers, %d coop rows: %+v", transfers, coop, txns)
 	}
 
-	if _, err := ynab.Import(ctx, uid, []*ynab.Plan{fetch(t, nil)}, march, false); err == nil {
-		t.Fatal("second import into a non-empty user succeeded")
+	if _, err := ynab.Import(ctx, budgetID, []*ynab.Plan{fetch(t, nil)}, march, false); err == nil {
+		t.Fatal("second import into a non-empty budget succeeded")
 	}
-	if again, _ := ledger.ListAccounts(ctx, uid); len(again) != 2 {
+	if again, _ := ledger.ListAccounts(ctx, budgetID); len(again) != 2 {
 		t.Fatalf("refused import wrote accounts: %+v", again)
 	}
 }
@@ -139,8 +143,8 @@ func TestImportWritesNothingUnlessItAllMatches(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := setup(t)
-			uid := user(t, ctx, "me@example.com")
-			rep, err := ynab.Import(ctx, uid, []*ynab.Plan{fetch(t, tc.change)}, march, tc.dry)
+			budgetID := emptyBudget(t, ctx, "me@example.com")
+			rep, err := ynab.Import(ctx, budgetID, []*ynab.Plan{fetch(t, tc.change)}, march, tc.dry)
 			if tc.dry {
 				if err != nil || rep.Committed {
 					t.Fatalf("dry run: %v %+v", err, rep)
@@ -148,7 +152,7 @@ func TestImportWritesNothingUnlessItAllMatches(t *testing.T) {
 			} else if err == nil || (tc.err != nil && !errors.Is(err, tc.err)) {
 				t.Fatalf("want error %v, got %v", tc.err, err)
 			}
-			if has, _ := ledger.HasData(ctx, uid); has {
+			if has, _ := ledger.HasData(ctx, budgetID); has {
 				t.Fatal("something was written")
 			}
 		})
@@ -171,7 +175,7 @@ func TestClientReportsYNABErrors(t *testing.T) {
 func TestTransferKeepsEachSidesMemo(t *testing.T) {
 	for _, reversed := range []bool{false, true} {
 		ctx := setup(t)
-		uid := user(t, ctx, "me@example.com")
+		budgetID := emptyBudget(t, ctx, "me@example.com")
 		p := fetch(t, func(p *ynab.Plan) {
 			out, in := "sent to wallet", "cash from bank"
 			p.Transactions[3].Memo, p.Transactions[4].Memo = &out, &in
@@ -179,12 +183,12 @@ func TestTransferKeepsEachSidesMemo(t *testing.T) {
 				p.Transactions[3], p.Transactions[4] = p.Transactions[4], p.Transactions[3]
 			}
 		})
-		if _, err := ynab.Import(ctx, uid, []*ynab.Plan{p}, march, false); err != nil {
+		if _, err := ynab.Import(ctx, budgetID, []*ynab.Plan{p}, march, false); err != nil {
 			t.Fatal(err)
 		}
-		accts, _ := ledger.ListAccounts(ctx, uid)
+		accts, _ := ledger.ListAccounts(ctx, budgetID)
 		memoOf := func(acct int64) string {
-			txns, _ := ledger.ListTransactions(ctx, uid, acct)
+			txns, _ := ledger.ListTransactions(ctx, budgetID, acct)
 			for _, x := range txns {
 				if x.Kind == "transfer" {
 					return x.Memo

@@ -14,13 +14,15 @@
 	}
 </script>
 
-<Button
-	size="sm"
-	variant="outline"
-	class="my-1 h-7 px-2 text-xs"
-	aria-label="Assign {formatMoney(amount)} to {category.name}"
-	disabled={form.processing}
-	onclick={assign}
->
-	Assign {formatMoney(amount)}
-</Button>
+{#if shared.canEdit}
+	<Button
+		size="sm"
+		variant="outline"
+		class="my-1 h-7 px-2 text-xs"
+		aria-label="Assign {formatMoney(amount)} to {category.name}"
+		disabled={form.processing}
+		onclick={assign}
+	>
+		Assign {formatMoney(amount)}
+	</Button>
+{/if}

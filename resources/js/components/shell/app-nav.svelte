@@ -7,6 +7,7 @@
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import BrandLogo from '#components/brand-logo.svelte';
 	import AccountList from '#components/shell/account-list.svelte';
+	import BudgetSwitcher from '#components/shell/budget-switcher.svelte';
 	import { Badge } from '#components/ui/badge/index.js';
 	import { Button } from '#components/ui/button/index.js';
 	import { shared } from '#lib/shared.svelte.js';
@@ -33,6 +34,8 @@
 		<BrandLogo class="text-xl" />
 		<div class="text-muted-foreground mt-1 truncate text-sm">{shared.user?.email}</div>
 	</div>
+
+	<BudgetSwitcher {onnavigate} />
 
 	<nav aria-label="Main" class="flex flex-col gap-1">
 		{#each links as link (link.href)}

@@ -53,7 +53,7 @@
 				<Table.Head class="hidden text-right sm:table-cell">Assigned</Table.Head>
 				<Table.Head class="hidden text-right sm:table-cell">Activity</Table.Head>
 				<Table.Head class="text-right">Available</Table.Head>
-				<Table.Head class="text-right">Add</Table.Head>
+				{#if shared.canEdit}<Table.Head class="text-right">Add</Table.Head>{/if}
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
