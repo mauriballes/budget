@@ -33,7 +33,7 @@ A comment that names a test's scenario is usually a tautology once the test name
 
 - **Decision records:** add to the ADR that already covers the topic (`ls docs/adr/`); start a new numbered ADR (`NNNN-topic.md`, Status, Context, Decision) only for a new topic. Write the decision, not the code's location.
 - **Excuses:** ask the user before filing, then `gh issue create -R mauriballes/budget --title ... --body-file ...`. End the body with "Found while removing code comments (docs/adr/0001-no-code-comments.md)." Link the issue from the ADR when one mentions the hack.
-- **Usage notes** (how to run a command): move them to `README.md` or a skill.
+- **Usage notes** (how to run a command): move them to `docs/development.md` or a skill.
 - Delete the comment line and, for an own-line comment, a blank line it leaves doubled. Run `gofmt -w` on Go files you touched; struct tags realign after a removed field comment.
 
 ## 4. Ratchet and verify
