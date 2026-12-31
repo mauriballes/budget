@@ -11,4 +11,5 @@ var All = []db.Migration{
 	{Name: "2026_12_30_000001_add_category_goals", Run: addCategoryGoals},
 	{Name: "2026_12_31_000001_add_budgets", Run: addBudgets},
 	{Name: "2026_12_31_000002_add_budget_sharing", Run: addBudgetSharing},
+	{Name: "2026_12_31_000003_add_budget_trash", Run: addBudgetTrash},
 }

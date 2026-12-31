@@ -192,7 +192,10 @@ func UserForToken(ctx context.Context, plaintext string) (*User, *Token, error) 
 	hash := hex.EncodeToString(sum[:])
 	var userID int64
 	var token Token
-	err := db.From(ctx).QueryRowContext(ctx, `SELECT user_id, budget_id, permission FROM agent_tokens WHERE token_hash = ?`, hash).Scan(&userID, &token.BudgetID, &token.Permission)
+	err := db.From(ctx).QueryRowContext(ctx,
+		`SELECT t.user_id, t.budget_id, t.permission FROM agent_tokens t JOIN budgets b ON b.id = t.budget_id
+		 WHERE t.token_hash = ? AND b.deleted_at IS NULL`, hash,
+	).Scan(&userID, &token.BudgetID, &token.Permission)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, ErrUnauthorized
@@ -212,7 +215,7 @@ func UserForToken(ctx context.Context, plaintext string) (*User, *Token, error) 
 func ListTokens(ctx context.Context, userID int64) ([]Token, error) {
 	rows, err := db.From(ctx).QueryContext(ctx,
 		`SELECT t.id, t.name, t.prefix, t.permission, t.created_at, b.id, b.name
-		 FROM agent_tokens t JOIN budgets b ON b.id = t.budget_id WHERE t.user_id = ? ORDER BY t.id`, userID)
+		 FROM agent_tokens t JOIN budgets b ON b.id = t.budget_id WHERE t.user_id = ? AND b.deleted_at IS NULL ORDER BY t.id`, userID)
 	if err != nil {
 		return nil, err
 	}

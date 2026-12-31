@@ -193,7 +193,7 @@ func CancelInvitation(ctx context.Context, userID, budgetID, id int64) error {
 
 func FindInvitation(ctx context.Context, token string) (*Invitation, error) {
 	var i Invitation
-	err := db.From(ctx).QueryRowContext(ctx, selectInvitations+`WHERE i.token_hash = ? AND i.expires_at > ?`, hashToken(token), now()).
+	err := db.From(ctx).QueryRowContext(ctx, selectInvitations+`WHERE i.token_hash = ? AND i.expires_at > ? AND b.deleted_at IS NULL`, hashToken(token), now()).
 		Scan(&i.ID, &i.BudgetID, &i.BudgetName, &i.OwnerEmail, &i.Email, &i.Access, &i.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrInvitationInvalid

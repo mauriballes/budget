@@ -19,7 +19,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	props := inertia.Props{"groups": groups, "tokens": tokens}
+	deleted, err := ledger.ListDeletedBudgets(r, pages.UserID(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	props := inertia.Props{"groups": groups, "tokens": tokens, "deletedBudgets": deleted}
 	if budget := models.CurrentBudget(r); budget.Access == ledger.AccessOwner {
 		if props["members"], err = ledger.ListMembers(r, budget.ID); err != nil {
 			return web.Fail(err)

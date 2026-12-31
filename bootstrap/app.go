@@ -20,6 +20,7 @@ import (
 	"app/commands"
 	"app/database/migrations"
 	"app/handlers/pages"
+	"app/internal/ledger"
 	appmiddleware "app/middleware"
 	"app/models"
 	"app/resources"
@@ -50,7 +51,10 @@ func Options() laravel.Options {
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: migrations.All,
 		Commands:   commands.All,
-		Services:   laravel.BuildServices(services.New),
+		Ticks: []laravel.Tick{
+			{Name: "erase-expired-budgets", Every: time.Hour, Immediately: true, Run: ledger.EraseExpiredBudgets},
+		},
+		Services: laravel.BuildServices(services.New),
 	}
 }
 

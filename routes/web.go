@@ -108,6 +108,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/settings/password", passwords.Update)
 		route.Post("/budgets", budgets.Store)
 		route.Patch("/budgets/{id}", budgets.Update)
+		route.Delete("/budgets/{id}", budgets.Destroy)
+		route.Post("/budgets/{id}/restore", budgets.Restore)
 		route.Put("/current-budget", currentbudget.Update)
 
 		route.Middleware(middleware.WriteToShownBudget{}).Group(func(route *routing.Router) {

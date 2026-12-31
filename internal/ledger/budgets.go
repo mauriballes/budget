@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"go.laravel.com/db"
 )
@@ -32,7 +33,9 @@ func CreateBudget(ctx context.Context, userID int64, name string) (*Budget, erro
 	if name == "" {
 		return nil, fmt.Errorf("name is required")
 	}
-	res, err := db.From(ctx).ExecContext(ctx, `INSERT INTO budgets (user_id, name, created_at) VALUES (?, ?, ?)`, userID, name, now())
+	res, err := db.From(ctx).ExecContext(ctx,
+		`INSERT INTO budgets (id, user_id, name, created_at)
+		 SELECT MAX(COALESCE(MAX(id), 0) + 1, ?), ?, ?, ? FROM budgets`, time.Now().UnixMilli(), userID, name, now())
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +48,7 @@ func ListBudgets(ctx context.Context, userID int64) ([]Budget, error) {
 		`SELECT b.id, b.name, CASE WHEN b.user_id = ? THEN 'owner' ELSE m.access END, u.email
 		 FROM budgets b JOIN users u ON u.id = b.user_id
 		 LEFT JOIN budget_members m ON m.budget_id = b.id AND m.user_id = ?
-		 WHERE b.user_id = ? OR m.user_id IS NOT NULL
+		 WHERE b.deleted_at IS NULL AND (b.user_id = ? OR m.user_id IS NOT NULL)
 		 ORDER BY b.user_id != ?, b.id`, userID, userID, userID, userID)
 	if err != nil {
 		return nil, err
@@ -68,7 +71,7 @@ func GetBudget(ctx context.Context, userID, id int64) (*Budget, error) {
 		`SELECT b.id, b.name, CASE WHEN b.user_id = ? THEN 'owner' ELSE m.access END, u.email
 		 FROM budgets b JOIN users u ON u.id = b.user_id
 		 LEFT JOIN budget_members m ON m.budget_id = b.id AND m.user_id = ?
-		 WHERE b.id = ? AND (b.user_id = ? OR m.user_id IS NOT NULL)`, userID, userID, id, userID,
+		 WHERE b.id = ? AND b.deleted_at IS NULL AND (b.user_id = ? OR m.user_id IS NOT NULL)`, userID, userID, id, userID,
 	).Scan(&b.ID, &b.Name, &b.Access, &b.OwnerEmail)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -94,7 +97,7 @@ func RenameBudget(ctx context.Context, userID, id int64, name string) (*Budget, 
 	if name == "" {
 		return nil, fmt.Errorf("name is required")
 	}
-	res, err := db.From(ctx).ExecContext(ctx, `UPDATE budgets SET name = ? WHERE id = ? AND user_id = ?`, name, id, userID)
+	res, err := db.From(ctx).ExecContext(ctx, `UPDATE budgets SET name = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, name, id, userID)
 	if err != nil {
 		return nil, err
 	}
