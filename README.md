@@ -2,6 +2,8 @@
 
 YNAB-style envelopes for BOB and USD. Agents write notes through an HTTP door; Jev classifies; you confirm and cover on the plan.
 
+Watch the 80-second video: [English](docs/videos/budget-en.mp4) · [Español](docs/videos/budget-es.mp4). Questions or a demo: [budget@mauriballes.com](mailto:budget@mauriballes.com).
+
 See [docs/superpowers/specs/2026-11-11-budget-design.md](docs/superpowers/specs/2026-11-11-budget-design.md).
 
 ## Run locally
