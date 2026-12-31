@@ -1,24 +1,27 @@
 import { expect, test } from '@playwright/test';
 import { choose, seed, signInNewUser, uniqueEmail } from './helpers';
 
-test('invite someone new to view, then let them edit, then remove them @phone', async ({ page, browser }) => {
+test('invite someone to view, then let them edit, then remove them @phone', async ({ page, browser }) => {
 	await signInNewUser(page, 'owner');
 	await seed(page, { accounts: [{ name: 'Wallet', currency: 'BOB', starting: 5000 }], categories: [{ name: 'Food', currency: 'BOB', assign: 1000 }] });
-	const guestEmail = uniqueEmail('guest');
+	const context = await browser.newContext({ viewport: page.viewportSize() });
+	const guest = await context.newPage();
+	const { email: guestEmail } = await signInNewUser(guest, 'guest');
+	const stranger = uniqueEmail('stranger');
 	const people = page.getByRole('list', { name: 'People with access' });
 
 	await page.goto('/settings');
+	await page.getByLabel('Email').fill(stranger);
+	await page.getByRole('button', { name: 'Create link' }).click();
+	await expect(page.getByRole('alert')).toContainText(`No approved account uses ${stranger}`);
 	await page.getByLabel('Email').fill(guestEmail);
 	await choose(page, 'Access', 'Can view');
 	await page.getByRole('button', { name: 'Create link' }).click();
 	const link = (await page.getByLabel('Invitation link').textContent())!;
 	await expect(people).toContainText('Can view, invited until');
 
-	const context = await browser.newContext({ viewport: page.viewportSize() });
-	const guest = await context.newPage();
 	await guest.goto(link);
-	await guest.getByLabel('Choose a password').fill('password-123');
-	await guest.getByRole('button', { name: 'Create account and join' }).click();
+	await guest.getByRole('button', { name: 'Join budget' }).click();
 	await expect(guest).toHaveURL('/');
 	await expect(guest.getByText('View only')).toBeVisible();
 	await expect(guest.getByRole('row', { name: 'Food', exact: true })).toContainText('10.00');

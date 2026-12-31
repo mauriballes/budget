@@ -129,6 +129,13 @@ func Invite(ctx context.Context, userID, budgetID int64, email, access string) (
 	if strings.EqualFold(email, budget.OwnerEmail) {
 		return "", fmt.Errorf("you already own this budget")
 	}
+	var approved bool
+	if err := db.From(ctx).QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE email = ? AND status = 'active')`, email).Scan(&approved); err != nil {
+		return "", err
+	}
+	if !approved {
+		return "", fmt.Errorf("no approved account uses %s", email)
+	}
 	members, err := ListMembers(ctx, budgetID)
 	if err != nil {
 		return "", err

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
-	"go.laravel.com/laraveltest"
 
 	"app/internal/auth"
 	"app/internal/ledger"
@@ -152,11 +151,25 @@ func TestOnlyTheOwnerManagesSharing(t *testing.T) {
 	}
 }
 
-func TestInvitationsWorkOnceForTheirEmailEvenWithRegistrationClosed(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(map[string]string{"REGISTRATION_DISABLED": "true", "ADMIN_EMAIL": "boss@example.com"}))
+func TestInvitationsWorkOnceForAnExistingAccount(t *testing.T) {
+	client := tests.New(t)
 	ctx := client.Context()
-	alice, eve := member(t, ctx, "alice@example.com"), member(t, ctx, "eve@example.com")
+	alice, bob, eve := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com"), member(t, ctx, "eve@example.com")
 	home := budgetOf(t, ctx, alice)
+	owner := client.ActingAs(alice).From("/settings")
+	if _, err := auth.Register(ctx, "pending@example.com", "password1", ""); err != nil {
+		t.Fatal(err)
+	}
+	rejected := member(t, ctx, "rejected@example.com")
+	auth.SetStatus(ctx, rejected.ID, "rejected")
+	for _, email := range []string{"new@example.com", "pending@example.com", "rejected@example.com"} {
+		owner.Post("/invitations", url.Values{"email": {email}, "access": {"view"}}).
+			AssertInvalidMessage("email", "no approved account uses "+email)
+	}
+	if invitations, _ := ledger.ListInvitations(ctx, home); len(invitations) != 0 {
+		t.Fatalf("refused invitations were saved: %+v", invitations)
+	}
+
 	invite := func(email string) string {
 		t.Helper()
 		token, err := ledger.Invite(ctx, alice.ID, home, email, "view")
@@ -166,57 +179,44 @@ func TestInvitationsWorkOnceForTheirEmailEvenWithRegistrationClosed(t *testing.T
 		return "/join/" + token
 	}
 	password := url.Values{"password": {"password1"}}
-	refused := func(link, field, message string) {
+	refused := func(link, message string) {
 		t.Helper()
-		client.From(link).Post(link, password).AssertInvalidMessage(field, message)
+		client.From(link).Post(link, password).AssertInvalidMessage("password", message)
 	}
 	gone := "this invitation is no longer valid"
 
-	replaced, link := invite("new@example.com"), invite("new@example.com")
-	refused(replaced, "password", gone)
-	client.ActingAs(eve).From(link).Post(link, nil).AssertInvalidMessage("invitation", "this invitation is for new@example.com")
-	client.From(link).Post(link, url.Values{"password": {"short"}}).AssertInvalid("password")
-	client.Get(link).AssertOK().AssertProp("invitation.email", "new@example.com").AssertProp("hasAccount", false)
+	orphan := invite("bob@example.com")
+	if _, err := db.From(ctx).ExecContext(ctx, `UPDATE budget_invitations SET email = 'new@example.com'`); err != nil {
+		t.Fatal(err)
+	}
+	refused(orphan, "Wrong email or password.")
+	if _, err := auth.ByEmail(ctx, "new@example.com"); !errors.Is(err, auth.ErrNotFound) {
+		t.Fatalf("an invitation created an account: %v", err)
+	}
+
+	replaced, link := invite("bob@example.com"), invite("Bob@Example.com")
+	refused(replaced, gone)
+	client.ActingAs(eve).From(link).Post(link, nil).AssertInvalidMessage("invitation", "this invitation is for bob@example.com")
+	client.From(link).Post(link, url.Values{"password": {"wrong-password"}}).AssertInvalidMessage("password", "Wrong email or password.")
+	client.Get(link).AssertOK().AssertProp("invitation.email", "bob@example.com")
 
 	guest := client.WithSession(map[string]any{})
 	guest.Post(link, password).AssertRedirect("/")
-	guest.Get("/").AssertProp("auth.user.email", "new@example.com").AssertProp("auth.user.is_admin", false).AssertProp("budget.id", home).AssertProp("budget.access", "view")
-	joined, err := auth.ByEmail(ctx, "new@example.com")
-	if err != nil || joined.Status != "active" {
-		t.Fatalf("joined user: %v %+v", err, joined)
-	}
-	if first := budgetOf(t, ctx, &models.User{ID: joined.ID}); first != home {
-		t.Fatalf("a new sign-in opens budget %d, want the shared one %d", first, home)
-	}
+	guest.Get("/").AssertProp("auth.user.email", bob.Email).AssertProp("budget.id", home).AssertProp("budget.access", "view")
 	guest.Post("/logout", nil)
-	refused(link, "password", gone)
+	refused(link, gone)
 
-	boss := invite("boss@example.com")
-	client.WithSession(map[string]any{}).Post(boss, password).AssertRedirect("/")
-	if u, _ := auth.ByEmail(ctx, "boss@example.com"); u == nil || u.IsAdmin {
-		t.Fatalf("an invitation made an admin: %+v", u)
-	}
-	client.Post("/logout", nil)
-
-	rejected := member(t, ctx, "rejected@example.com")
-	auth.SetStatus(ctx, rejected.ID, "rejected")
-	refused(invite("rejected@example.com"), "password", "An admin rejected your account.")
-	eves := invite("eve@example.com")
-	client.From(eves).Post(eves, url.Values{"password": {"wrong-password"}}).AssertInvalidMessage("password", "Wrong email or password.")
-
+	cancelled := invite("eve@example.com")
 	invitations, _ := ledger.ListInvitations(ctx, home)
 	for _, i := range invitations {
 		if i.Email == "eve@example.com" {
-			client.ActingAs(alice).From("/settings").Delete(fmt.Sprintf("/invitations/%d", i.ID)).AssertRedirect("/settings")
+			owner.Delete(fmt.Sprintf("/invitations/%d", i.ID)).AssertRedirect("/settings")
 		}
 	}
-	refused(eves, "password", gone)
-	expired := invite("late@example.com")
-	if _, err := db.From(ctx).ExecContext(ctx, `UPDATE budget_invitations SET expires_at = '2026-01-01T00:00:00Z' WHERE email = 'late@example.com'`); err != nil {
+	refused(cancelled, gone)
+	expired := invite("eve@example.com")
+	if _, err := db.From(ctx).ExecContext(ctx, `UPDATE budget_invitations SET expires_at = '2026-01-01T00:00:00Z' WHERE email = 'eve@example.com'`); err != nil {
 		t.Fatal(err)
 	}
-	refused(expired, "password", gone)
-	if _, err := auth.ByEmail(ctx, "late@example.com"); !errors.Is(err, auth.ErrNotFound) {
-		t.Fatalf("a dead invitation created an account: %v", err)
-	}
+	refused(expired, gone)
 }

@@ -9,7 +9,7 @@
 	import { shared } from '#lib/shared.svelte.js';
 	import type { Invitation } from '#lib/types.js';
 
-	let { invitation, hasAccount }: { invitation: Invitation | null; hasAccount: boolean } = $props();
+	let { invitation }: { invitation: Invitation | null } = $props();
 	const form = useForm({ password: '' });
 	const wrongUser = $derived(!!shared.user && shared.user.email.toLowerCase() !== invitation?.email.toLowerCase());
 
@@ -51,11 +51,11 @@
 								<Input id="email" type="email" autocomplete="username" value={invitation.email} readonly />
 							</div>
 							<div class="grid gap-2">
-								<Label for="password">{hasAccount ? 'Your password' : 'Choose a password'}</Label>
+								<Label for="password">Your password</Label>
 								<Input
 									id="password"
 									type="password"
-									autocomplete={hasAccount ? 'current-password' : 'new-password'}
+									autocomplete="current-password"
 									minlength={8}
 									bind:value={form.password}
 									required
@@ -64,7 +64,7 @@
 						{/if}
 						<FormError errors={form.errors} />
 						<Button type="submit" disabled={form.processing}>
-							{shared.user ? 'Join budget' : hasAccount ? 'Sign in and join' : 'Create account and join'}
+							{shared.user ? 'Join budget' : 'Sign in and join'}
 						</Button>
 					</form>
 				{/if}

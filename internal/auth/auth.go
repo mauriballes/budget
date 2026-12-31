@@ -41,17 +41,6 @@ type User struct {
 }
 
 func Register(ctx context.Context, email, password, adminEmail string) (*User, error) {
-	if adminEmail != "" && strings.EqualFold(strings.TrimSpace(email), adminEmail) {
-		return createUser(ctx, email, password, "active", true)
-	}
-	return createUser(ctx, email, password, "pending", false)
-}
-
-func RegisterInvited(ctx context.Context, email, password string) (*User, error) {
-	return createUser(ctx, email, password, "active", false)
-}
-
-func createUser(ctx context.Context, email, password, status string, admin bool) (*User, error) {
 	email = strings.TrimSpace(strings.ToLower(email))
 	if email == "" || len(password) < 8 {
 		return nil, fmt.Errorf("email required and password at least 8 characters")
@@ -59,6 +48,11 @@ func createUser(ctx context.Context, email, password, status string, admin bool)
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
+	}
+	status := "pending"
+	admin := strings.EqualFold(email, adminEmail) && adminEmail != ""
+	if admin {
+		status = "active"
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	res, err := db.From(ctx).ExecContext(ctx,
@@ -72,7 +66,7 @@ func createUser(ctx context.Context, email, password, status string, admin bool)
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	return &User{ID: id, Email: email, PasswordHash: string(hash), Status: status, IsAdmin: admin, CreatedAt: now}, nil
+	return &User{ID: id, Email: email, Status: status, IsAdmin: admin, CreatedAt: now}, nil
 }
 
 func Authenticate(ctx context.Context, email, password string) (*User, error) {
