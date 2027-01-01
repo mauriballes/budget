@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"go.laravel.com/db"
 )
@@ -137,11 +136,8 @@ func ConfirmDraft(ctx context.Context, budgetID, draftID, accountID, categoryID,
 		if amount <= 0 {
 			return nil, fmt.Errorf("amount must be positive")
 		}
-		if date == "" {
-			date = time.Now().In(laPaz()).Format("2006-01-02")
-		}
-		if _, err := time.Parse("2006-01-02", date); err != nil {
-			return nil, fmt.Errorf("date must be YYYY-MM-DD")
+		if date, err = dateOrToday(date); err != nil {
+			return nil, err
 		}
 		month := date[:7]
 		if strings.TrimSpace(memo) == "" {

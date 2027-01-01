@@ -9,6 +9,8 @@ var ErrNotFound = errors.New("not found")
 
 var ErrConflict = errors.New("conflict")
 
+var errBadDate = errors.New("date must be YYYY-MM-DD")
+
 func now() string { return time.Now().UTC().Format(time.RFC3339) }
 
 func laPaz() *time.Location {
@@ -17,6 +19,16 @@ func laPaz() *time.Location {
 		return time.FixedZone("America/La_Paz", -4*3600)
 	}
 	return loc
+}
+
+func dateOrToday(date string) (string, error) {
+	if date == "" {
+		return time.Now().In(laPaz()).Format("2006-01-02"), nil
+	}
+	if _, err := time.Parse("2006-01-02", date); err != nil {
+		return "", errBadDate
+	}
+	return date, nil
 }
 
 func validMonth(m string) bool {

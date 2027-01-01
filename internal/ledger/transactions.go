@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"go.laravel.com/db"
 )
@@ -23,19 +22,19 @@ type Transaction struct {
 	TransferID *int64 `json:"transfer_id,omitempty"`
 }
 
-func prepareTransaction(ctx context.Context, budgetID int64, t *Transaction) (*Account, error) {
-	acct, err := GetAccount(ctx, budgetID, t.AccountID)
+func prepareTransaction(ctx context.Context, budgetID int64, t *Transaction) error {
+	acct, err := openAccount(ctx, budgetID, t.AccountID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if t.Currency == "" {
 		t.Currency = acct.Currency
 	}
 	if t.Currency != acct.Currency {
-		return nil, fmt.Errorf("transaction currency must match account")
+		return fmt.Errorf("transaction currency must match account")
 	}
-	if t.Date == "" {
-		t.Date = time.Now().In(laPaz()).Format("2006-01-02")
+	if t.Date, err = dateOrToday(t.Date); err != nil {
+		return err
 	}
 	if t.Kind == "" {
 		if t.Amount < 0 {
@@ -45,34 +44,36 @@ func prepareTransaction(ctx context.Context, budgetID int64, t *Transaction) (*A
 		}
 	}
 	if t.Kind == "outflow" && t.CategoryID == nil {
-		return nil, fmt.Errorf("outflow needs a category")
+		return fmt.Errorf("outflow needs a category")
 	}
 	if t.CategoryID != nil {
 		cat, err := GetCategory(ctx, budgetID, *t.CategoryID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if cat.Currency != t.Currency {
-			return nil, fmt.Errorf("category currency must match account")
+			return fmt.Errorf("category currency must match account")
 		}
 	}
-	return acct, nil
+	return nil
 }
 
 func AddTransaction(ctx context.Context, budgetID int64, t Transaction) (*Transaction, error) {
-	if _, err := prepareTransaction(ctx, budgetID, &t); err != nil {
-		return nil, err
-	}
-	res, err := db.From(ctx).ExecContext(ctx,
-		`INSERT INTO transactions (budget_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		budgetID, t.AccountID, t.CategoryID, t.Amount, t.Currency, t.Date, t.Payee, t.Memo, t.Kind, now(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	t.ID, _ = res.LastInsertId()
-	return &t, nil
+	return db.TransactionValue(ctx, func(ctx context.Context) (*Transaction, error) {
+		if err := prepareTransaction(ctx, budgetID, &t); err != nil {
+			return nil, err
+		}
+		res, err := db.From(ctx).ExecContext(ctx,
+			`INSERT INTO transactions (budget_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			budgetID, t.AccountID, t.CategoryID, t.Amount, t.Currency, t.Date, t.Payee, t.Memo, t.Kind, now(),
+		)
+		if err != nil {
+			return nil, err
+		}
+		t.ID, _ = res.LastInsertId()
+		return &t, nil
+	})
 }
 
 func GetTransaction(ctx context.Context, budgetID, id int64) (*Transaction, error) {
@@ -98,12 +99,8 @@ func editableTransaction(ctx context.Context, budgetID, id int64) (currency stri
 	if t.Kind != "inflow" && t.Kind != "outflow" {
 		return "", fmt.Errorf("transfers and reconciliations can't be changed")
 	}
-	acct, err := GetAccount(ctx, budgetID, t.AccountID)
-	if err != nil {
+	if _, err := openAccount(ctx, budgetID, t.AccountID); err != nil {
 		return "", err
-	}
-	if acct.Closed {
-		return "", fmt.Errorf("reopen the account to change its transactions")
 	}
 	return t.Currency, nil
 }
@@ -124,17 +121,13 @@ func UpdateTransaction(ctx context.Context, budgetID int64, t Transaction) (*Tra
 		if err != nil {
 			return nil, err
 		}
-		if _, err := time.Parse("2006-01-02", t.Date); err != nil {
-			return nil, fmt.Errorf("date must be YYYY-MM-DD")
+		if t.Date == "" {
+			return nil, errBadDate
 		}
 		t.Currency = currency
 		t.Kind = ""
-		acct, err := prepareTransaction(ctx, budgetID, &t)
-		if err != nil {
+		if err := prepareTransaction(ctx, budgetID, &t); err != nil {
 			return nil, err
-		}
-		if acct.Closed {
-			return nil, fmt.Errorf("can't move a transaction into a closed account")
 		}
 		_, err = db.From(ctx).ExecContext(ctx,
 			`UPDATE transactions SET account_id = ?, category_id = ?, amount = ?, date = ?, payee = ?, memo = ?, kind = ?
@@ -200,21 +193,22 @@ func TransferMemos(ctx context.Context, budgetID, fromID, toID int64, amount int
 	if amount <= 0 {
 		return fmt.Errorf("transfer amount must be positive")
 	}
-	from, err := GetAccount(ctx, budgetID, fromID)
+	date, err := dateOrToday(date)
 	if err != nil {
 		return err
-	}
-	to, err := GetAccount(ctx, budgetID, toID)
-	if err != nil {
-		return err
-	}
-	if from.Currency != to.Currency {
-		return fmt.Errorf("transfer must be same currency")
-	}
-	if date == "" {
-		date = time.Now().In(laPaz()).Format("2006-01-02")
 	}
 	return db.Transaction(ctx, func(ctx context.Context) error {
+		from, err := openAccount(ctx, budgetID, fromID)
+		if err != nil {
+			return err
+		}
+		to, err := openAccount(ctx, budgetID, toID)
+		if err != nil {
+			return err
+		}
+		if from.Currency != to.Currency {
+			return fmt.Errorf("transfer must be same currency")
+		}
 		res, err := db.From(ctx).ExecContext(ctx,
 			`INSERT INTO transactions (budget_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
 			 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'transfer', ?)`,
@@ -239,21 +233,24 @@ func TransferMemos(ctx context.Context, budgetID, fromID, toID int64, amount int
 }
 
 func Reconcile(ctx context.Context, budgetID, accountID int64, target int64, date string) error {
-	acct, err := GetAccount(ctx, budgetID, accountID)
+	date, err := dateOrToday(date)
 	if err != nil {
 		return err
 	}
-	diff := target - acct.Balance
-	if diff == 0 {
-		return nil
-	}
-	if date == "" {
-		date = time.Now().In(laPaz()).Format("2006-01-02")
-	}
-	_, err = db.From(ctx).ExecContext(ctx,
-		`INSERT INTO transactions (budget_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
-		 VALUES (?, ?, NULL, ?, ?, ?, '', 'Reconciliation', 'adjustment', ?)`,
-		budgetID, accountID, diff, acct.Currency, date, now(),
-	)
-	return err
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		acct, err := openAccount(ctx, budgetID, accountID)
+		if err != nil {
+			return err
+		}
+		diff := target - acct.Balance
+		if diff == 0 {
+			return nil
+		}
+		_, err = db.From(ctx).ExecContext(ctx,
+			`INSERT INTO transactions (budget_id, account_id, category_id, amount, currency, date, payee, memo, kind, created_at)
+			 VALUES (?, ?, NULL, ?, ?, ?, '', 'Reconciliation', 'adjustment', ?)`,
+			budgetID, accountID, diff, acct.Currency, date, now(),
+		)
+		return err
+	})
 }

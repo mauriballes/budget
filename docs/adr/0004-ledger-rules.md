@@ -9,6 +9,7 @@ The product spec and `AGENTS.md` hold the core rules (minor units, no currency m
 - Ledger functions take `ctx` and run every query on `db.From(ctx)`. Multi-row writes wrap their work in `db.Transaction(ctx, func(ctx) …)` (or `db.TransactionValue`); queries made with the inner `ctx` join that transaction, and a nested call becomes a savepoint.
 - The SQLite pool has one connection, so code inside a transaction must use the inner `ctx`, never the outer request. Shadowing the name `ctx` in the callback keeps that easy; nothing else enforces it (https://github.com/mauriballes/budget/issues/3).
 - `Cover` writes both assignment rows in one database transaction.
+- Every date the ledger stores is a real `YYYY-MM-DD` day; an empty one means today in La Paz. Months compare dates as text, so any other value would move an account's balance without showing in any month's activity.
 
 ## Money in and out of Ready to Assign
 
@@ -16,11 +17,12 @@ The product spec and `AGENTS.md` hold the core rules (minor units, no currency m
 - An account's starting balance, a reconcile difference, and an uncategorised inflow land in that currency's Ready to Assign. A reconcile ("this account is actually X") posts an adjustment, never to a category.
 - `assign` moves money from Ready to Assign into a category; a negative amount takes it back.
 - Covering an overspend from Ready to Assign is `POST /v1/assign` into the overspent category; covering from another category is `POST /v1/cover`. The confirm response carries `ready_to_assign` in the category's currency for this choice.
+- A reconcile reads the balance and posts the difference in one database transaction, so two at once adjust only once.
 - Amounts typed with a lone comma followed by one or two digits ("40,50") read the comma as the decimal mark.
 
 ## Accounts
 
-- Like YNAB, only an account with a zero balance can close; closing never moves money. The balance check is part of the `UPDATE`, so a transaction landing in between cannot leave a closed account holding money. Reopening always works.
+- Like YNAB, only an account with a zero balance can close; closing never moves money. The balance check is part of the `UPDATE`, so a transaction landing in between cannot leave a closed account holding money. Reopening always works. Every write to a closed account is refused, in the ledger and in the same database transaction (2027-01-01): new and edited transactions, both sides of a transfer, reconciling, and confirming a draft.
 - A closed account leaves the pickers. In the sidebar it sits greyed at the bottom of its currency, outside that currency's total.
 
 ## Categories

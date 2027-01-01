@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"app/internal/money"
 
@@ -29,8 +28,8 @@ func CreateAccount(ctx context.Context, budgetID int64, name, typ, currency stri
 	if typ != "checking" && typ != "savings" && typ != "cash" {
 		return nil, fmt.Errorf("account type must be checking, savings, or cash")
 	}
-	if date == "" {
-		date = time.Now().In(laPaz()).Format("2006-01-02")
+	if date, err = dateOrToday(date); err != nil {
+		return nil, err
 	}
 	var id int64
 	err = db.Transaction(ctx, func(ctx context.Context) error {
@@ -109,6 +108,17 @@ func GetAccount(ctx context.Context, budgetID, id int64) (*Account, error) {
 	}
 	a.Balance, err = accountBalance(ctx, budgetID, a.ID)
 	return &a, err
+}
+
+func openAccount(ctx context.Context, budgetID, id int64) (*Account, error) {
+	a, err := GetAccount(ctx, budgetID, id)
+	if err != nil {
+		return nil, err
+	}
+	if a.Closed {
+		return nil, fmt.Errorf("reopen %s to change its transactions", a.Name)
+	}
+	return a, nil
 }
 
 func SetAccountClosed(ctx context.Context, budgetID, accountID int64, closed bool) (*Account, error) {
