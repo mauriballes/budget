@@ -137,6 +137,53 @@ export type YearPlan = {
 
 export type YearPlanCategory = { id: number; name: string; hidden: boolean };
 
+export type ReflectPeriod = { currency: Currency; month: string; first: string; current: string; today: string };
+
+export type ReflectMonth = { month: string; has_data: boolean; money_in: number; spent: number };
+
+export type ReflectSpending = { id: number; name: string; spent: number; usual: number | null };
+
+export type ReflectGroup = ReflectSpending & { categories: ReflectSpending[] };
+
+export type ReflectPoint = {
+	kind: 'rise' | 'one_purchase' | 'target' | 'bills';
+	category_id?: number;
+	name?: string;
+	amount: number;
+	spent: number;
+	usual: number;
+	purchases: number;
+	percent: number;
+};
+
+export type ReflectPace = { spent: number[]; usual: number[] };
+
+export type ReflectTarget = { category_id: number; name: string; target: number; typical: number };
+
+export type Reflection = {
+	period: ReflectPeriod;
+	comparable: boolean;
+	months: ReflectMonth[];
+	starting: number;
+	adjustments: number;
+	groups: ReflectGroup[];
+	points: ReflectPoint[];
+	pace: ReflectPace | null;
+	targets_ready: boolean;
+	targets: ReflectTarget[];
+	targets_close: number;
+};
+
+export type CategoryReflection = {
+	period: ReflectPeriod;
+	id: number;
+	name: string;
+	target: number;
+	usual: number | null;
+	months: { month: string; has_data: boolean; spent: number; purchases: number; typical: number }[];
+	transactions: Transaction[];
+};
+
 export type Token = {
 	id: number;
 	name: string;

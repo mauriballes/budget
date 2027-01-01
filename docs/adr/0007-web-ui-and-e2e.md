@@ -6,7 +6,7 @@ Status: accepted, 2026-12-02 (recorded from code comments)
 
 ## Phone first for the daily loop
 
-- The daily loop (inbox, confirm, cover) happens on a phone. A bottom tab bar on phones holds the daily pages; the menu sheet keeps the rest.
+- The daily loop (inbox, confirm, cover) happens on a phone. A bottom tab bar on phones holds the daily pages; the menu sheet keeps the rest. Reflect took the place of Settings in it (2027-01-01), because settings rarely change.
 - Phones hide the plan's Assigned and Activity columns and show them under the category name instead.
 - On short phones the date picker's calendar scrolls inside the space left on screen.
 

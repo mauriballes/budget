@@ -42,7 +42,7 @@ func budgetOf(t *testing.T, ctx context.Context, user *models.User) int64 {
 
 func TestGuestsAreSentToLogin(t *testing.T) {
 	client := tests.New(t)
-	for _, path := range []string{"/", "/inbox", "/accounts", "/settings", "/year-plan", "/rebalance", "/admin"} {
+	for _, path := range []string{"/", "/inbox", "/accounts", "/settings", "/reflect", "/year-plan", "/rebalance", "/admin"} {
 		client.Get(path).AssertRedirect("/login")
 	}
 }

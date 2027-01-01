@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { inertia } from '@inertiajs/svelte';
+	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import Landmark from '@lucide/svelte/icons/landmark';
 	import PiggyBank from '@lucide/svelte/icons/piggy-bank';
-	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import { shared } from '#lib/shared.svelte.js';
 	import { cn } from '#lib/utils.js';
 
@@ -11,7 +11,7 @@
 		{ href: '/', label: 'Plan', icon: PiggyBank },
 		{ href: '/inbox', label: 'Inbox', icon: InboxIcon, count: shared.inboxCount },
 		{ href: '/accounts', label: 'Accounts', icon: Landmark },
-		{ href: '/settings', label: 'Settings', icon: SettingsIcon }
+		{ href: '/reflect', label: 'Reflect', icon: ChartColumn }
 	]);
 	const active = (href: string) => (href === '/' ? shared.path === '/' : shared.path.startsWith(href));
 </script>

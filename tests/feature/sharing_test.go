@@ -54,7 +54,7 @@ func TestAViewerReadsEverythingAndWritesNothing(t *testing.T) {
 	share(t, ctx, alice, bob, home, ledger.AccessView)
 
 	viewer := client.ActingAs(bob).WithSession(map[string]any{"budget_id": home})
-	for _, path := range []string{"/", "/inbox", fmt.Sprintf("/inbox/%d", draft.ID), "/accounts", fmt.Sprintf("/accounts/%d", wallet.ID), "/settings", "/year-plan", "/rebalance"} {
+	for _, path := range []string{"/", "/inbox", fmt.Sprintf("/inbox/%d", draft.ID), "/accounts", fmt.Sprintf("/accounts/%d", wallet.ID), "/reflect", fmt.Sprintf("/reflect/categories/%d", food.ID), "/settings", "/year-plan", "/rebalance"} {
 		viewer.Get(path).AssertOK().AssertProp("budget.id", home).AssertProp("budget.access", "view")
 	}
 	viewer.Get("/settings").AssertPropMissing("members").AssertPropMissing("invitations")

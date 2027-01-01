@@ -36,6 +36,13 @@ Use the Tailwind token classes (`bg-primary`, `text-income`), never a hex value 
 - An Available amount is a pill: mint above zero, muted at zero, red tint below. Use `AvailableBadge`.
 - Ready to Assign is a solid block: forest above zero, muted at zero, red below. The board's sample shows a brighter green; the app keeps forest, which the board gives to strong backgrounds.
 
+### Charts
+
+- Money in is `income`. Spending is `foreground` at 80%, because spending is ordinary. Months that are not selected use the same colors, lighter.
+- A short vertical mark in `foreground` shows what a bar is compared with: the usual amount or today's target. A line of text above the bars says which.
+- Only a negative difference is red. Spending more than usual is not an error, so it stays neutral.
+- Every bar starts at zero, and its amount is also written or in its accessible name.
+
 ### Contrast
 
 Normal text needs at least 4.5:1, on hover too. The board's emerald, red, orange, and gray fall short as text, so the app uses darker shades of them:
@@ -95,7 +102,7 @@ The symbol is a stack of white envelopes with an emerald coin, on an emerald rou
 
 ## Icons
 
-Use Lucide, outlined, in the surrounding text color: `size-4` in the sidebar and buttons, `size-5` in the tab bar. Plan is `piggy-bank`, Inbox is `inbox`, Accounts is `landmark`, Year plan is `calendar-range`, Rebalance is `scale`, Settings is `settings`, and Users is `shield-check`, in every menu.
+Use Lucide, outlined, in the surrounding text color: `size-4` in the sidebar and buttons, `size-5` in the tab bar. Plan is `piggy-bank`, Inbox is `inbox`, Accounts is `landmark`, Reflect is `chart-column`, Year plan is `calendar-range`, Rebalance is `scale`, Settings is `settings`, and Users is `shield-check`, in every menu.
 
 ## Words and formats
 

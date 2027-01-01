@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { inertia, router } from '@inertiajs/svelte';
 	import CalendarRange from '@lucide/svelte/icons/calendar-range';
+	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import Landmark from '@lucide/svelte/icons/landmark';
 	import PiggyBank from '@lucide/svelte/icons/piggy-bank';
@@ -21,6 +22,7 @@
 		{ href: '/', label: 'Plan', icon: PiggyBank },
 		{ href: '/inbox', label: 'Inbox', icon: InboxIcon, count: shared.inboxCount },
 		{ href: '/accounts', label: 'Accounts', icon: Landmark },
+		{ href: '/reflect', label: 'Reflect', icon: ChartColumn },
 		...(shared.user?.labs.year_plan ? [{ href: '/year-plan', label: 'Year plan', icon: CalendarRange }] : []),
 		...(shared.user?.labs.rebalance ? [{ href: '/rebalance', label: 'Rebalance', icon: Scale }] : []),
 		{ href: '/settings', label: 'Settings', icon: SettingsIcon },

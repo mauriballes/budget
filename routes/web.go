@@ -28,6 +28,7 @@ import (
 	"app/handlers/plan"
 	"app/handlers/rebalances"
 	"app/handlers/reconciliations"
+	"app/handlers/reflections"
 	"app/handlers/registrations"
 	"app/handlers/rejections"
 	"app/handlers/sessions"
@@ -145,6 +146,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Patch("/transactions/{id}", transactions.Update)
 			route.Delete("/transactions/{id}", transactions.Destroy)
 			route.Post("/transfers", transfers.Store)
+
+			route.Get("/reflect", reflections.Index)
+			route.Get("/reflect/categories/{id}", reflections.Show)
 
 			route.Get("/settings", settings.Show)
 			route.Post("/category-groups", categorygroups.Store)
