@@ -4,6 +4,7 @@ YNAB-style envelope budgeting in BOB and USD for Mauricio and a few approved use
 
 - Product spec: `docs/superpowers/specs/2026-11-11-budget-design.md`
 - Phase 2 spec and plan: `docs/superpowers/specs/2026-11-18-phase-2-design.md`, `docs/superpowers/plans/2026-11-18-phase-2.md`
+- Design system (color, type, logo, formats): `DESIGN.md`
 - Why it runs on Laravel Go: `docs/adr/0008-laravel-go.md`. Framework docs: `$(go env GOMODCACHE)/go.laravel.com@v0.1.0/docs`.
 
 ## Layout
@@ -67,6 +68,6 @@ These come from the product spec. Breaking one is a bug even if tests pass.
 
 - New `/v1` endpoint (skill `adding-an-endpoint`): function in `internal/ledger` (or `internal/auth`) taking `ctx` then `budgetID` (`userID` in auth), handler in `handlers/api`, route in `routes/web.go`, and a test in `tests/feature/` that also checks another user can't reach it. Keep `/v1` JSON shapes stable; agents depend on them.
 - New page or UI change (skill `adding-a-page`): handler in `handlers/<resource>` that calls `inertia.Render`, page in `resources/js/pages/`, forms posting to web routes with `useForm`. Follow `resources/js/AGENTS.md`. Built assets are not committed.
-- Anything a user sees (markup, styles, or copy, including toast and error text written in Go): load the skill `unslopping-ui` before the first edit, and check the rendered screen against it before you finish. `docs/adr/0007-web-ui-and-e2e.md` wins where they disagree.
+- Anything a user sees (markup, styles, or copy, including toast and error text written in Go): read `DESIGN.md` and load the skill `unslopping-ui` before the first edit, and check the rendered screen against both before you finish. `DESIGN.md` and `docs/adr/0007-web-ui-and-e2e.md` win over the skill.
 - A change to a user journey (sign-in, plan, inbox → confirm → cover, transfer, reconcile, isolation) updates its spec in `e2e/` (skill `running-e2e`).
 - Every push to `main` deploys to Danma via `.github/workflows/deploy.yml`, on the self-hosted runner there (`docs/adr/0009-deploy-on-danma.md`), after Go tests, `npm run check`, `npm run lint:comments`, and e2e pass. The container runs `serve-migrated`, so new migrations apply on deploy.
