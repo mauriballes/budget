@@ -107,9 +107,15 @@ func Suggest(ctx context.Context, budgetID int64, text string, currency *string)
 	if err != nil {
 		return nil
 	}
-	payees, err := ledger.TopPayees(ctx, budgetID, 8)
+	members, err := ledger.ListMembers(ctx, budgetID)
 	if err != nil {
 		return nil
+	}
+	payees := map[int64][]string{}
+	if len(members) == 0 {
+		if payees, err = ledger.TopPayees(ctx, budgetID, 8); err != nil {
+			return nil
+		}
 	}
 	criteria := map[string]string{}
 	byName := map[string]int64{}

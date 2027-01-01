@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
@@ -108,5 +109,50 @@ func TestReconcilingTwiceAtOnceAdjustsOnce(t *testing.T) {
 		if account.Balance != target {
 			t.Fatalf("round %d: balance %d, want %d", round, account.Balance, target)
 		}
+	}
+}
+
+func TestASharedBudgetsHistoryStaysOutOfJevsRequest(t *testing.T) {
+	var criteria map[string]string
+	ts, app := setupApp(t, recordCriteria{choice: "Food (BOB)", criteria: &criteria})
+	owner := loginAdmin(t, ts)
+	var bank, group, food, me map[string]any
+	owner.json("POST", "/v1/accounts", map[string]any{"name": "Bank", "type": "checking", "currency": "BOB", "starting_balance": 5000, "date": "2026-11-01"}, nil, &bank)
+	owner.json("POST", "/v1/category-groups", map[string]string{"name": "Needs"}, nil, &group)
+	owner.json("POST", "/v1/categories", map[string]any{"group_id": group["id"], "name": "Food", "currency": "BOB"}, nil, &food)
+	owner.json("POST", "/v1/transactions", map[string]any{"account_id": bank["id"], "category_id": food["id"], "amount": -100, "date": "2026-11-02", "memo": "private dinner"}, nil, nil)
+	owner.json("GET", "/v1/me", nil, nil, &me)
+
+	suggest := func() any {
+		var out map[string]any
+		criteria = nil
+		if st := owner.json("POST", "/v1/suggest", map[string]string{"text": "lunch", "currency": "BOB"}, nil, &out); st != 200 {
+			t.Fatalf("suggest %d", st)
+		}
+		return out["category_id"]
+	}
+	if suggest(); !strings.Contains(criteria["Food (BOB)"], "private dinner") {
+		t.Fatalf("own budget: %v, want its history", criteria)
+	}
+
+	ctx := app.Context(t.Context())
+	alice := int64(me["id"].(float64))
+	bob := member(t, ctx, "bob@example.com")
+	budget, err := ledger.FirstBudget(ctx, alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invitation, err := ledger.Invite(ctx, alice, budget.ID, bob.Email, ledger.AccessEdit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ledger.AcceptInvitation(ctx, bob.ID, invitation); err != nil {
+		t.Fatal(err)
+	}
+	if got := suggest(); got != food["id"] {
+		t.Fatalf("shared budget: suggested %v, want %v", got, food["id"])
+	}
+	if got := criteria["Food (BOB)"]; got != "Food expenses in BOB" {
+		t.Fatalf("shared budget sent %q, want only the category", got)
 	}
 }
