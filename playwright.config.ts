@@ -17,6 +17,7 @@ export default defineConfig({
 	reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
 	use: {
 		baseURL: `http://127.0.0.1:${APP_PORT}`,
+		timezoneId: 'America/La_Paz',
 		trace: 'retain-on-failure'
 	},
 	projects: [
