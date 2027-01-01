@@ -148,7 +148,7 @@ Danma app named `budget` (slug). Domain is chosen at `add-app.sh` time, not in t
 - Password hashing, cookie flags, CSRF for the web forms/API.
 - Whether MCP ships in the first deploy or immediately after the HTTP door (HTTP is required for v1).
 - Visual design, as long as inbox → confirm → cover is obvious.
-- Backup of the SQLite file (Danma/host concern; file copy is enough).
+- Backup of the SQLite file (a plain file copy is not enough; see `docs/adr/0012-backups.md`).
 
 ## v1 cut
 

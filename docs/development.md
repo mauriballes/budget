@@ -57,7 +57,7 @@ In Settings, the owner enters an email, picks view or edit, and sends the link i
 
 `REGISTRATION_DISABLED=true` closes registration: the login page drops its Register tab, and both register routes refuse new accounts, the admin's included, so register the admin first. Existing accounts keep working, and pending ones can still be approved. Remove it and restart to open registration again.
 
-The container runs `/app serve-migrated`: it applies pending migrations, then serves. The first Laravel deploy adopts the existing database in place (see `docs/adr/0008-laravel-go.md`); everyone signs in once, and agent tokens keep working.
+The container runs `/app serve-migrated`: it backs up the database if a migration is pending, applies it, then serves. The first Laravel deploy adopts the existing database in place (see `docs/adr/0008-laravel-go.md`); everyone signs in once, and agent tokens keep working.
 
 ## Moving in from YNAB
 
@@ -71,6 +71,18 @@ podman exec -e YNAB_PAT budget /app import-ynab you@example.com --plan <bob-id> 
 ```
 
 Tracking (off-budget) accounts are skipped. Credit cards and split transactions abort the import.
+
+## Back up and restore
+
+Never copy `budget.db` by itself while the app runs: recent writes may still be in `budget.db-wal`. Use the command, which is safe while the app serves and refuses to overwrite a file:
+
+```bash
+podman exec budget /app backup /data/backups/$(date +%F-%H%M).db
+```
+
+The file lands in `/srv/budget/data/backups` on Danma. Copy it to another machine; a backup on the same disk does not survive losing the server.
+
+Before applying migrations, the container writes `/data/backups/before-<migration>.db` by itself. To restore any backup: stop the container, move `budget.db`, `budget.db-wal`, and `budget.db-shm` out of `/srv/budget/data`, copy the backup there as `budget.db` with the same owner, and start the release you want. To undo a deploy that migrated, restore its `before-` file and start the previous image. See `docs/adr/0012-backups.md`.
 
 ## Reset a password
 

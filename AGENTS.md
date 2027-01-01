@@ -9,14 +9,14 @@ YNAB-style envelope budgeting in BOB and USD for Mauricio and a few approved use
 ## Layout
 
 ```
-main.go             laravel.Run; `serve-migrated` = migrate --force, then serve (the container CMD)
+main.go             laravel.Run; `serve-migrated` = back up if a migration is pending, migrate --force, then serve (the container CMD)
 bootstrap/          app wiring: env defaults, sessions, auth provider, middleware, routes
 routes/             web.go: Inertia pages and the /v1 JSON API; agents.go: /v1/notes and /mcp (bare, bearer only)
 handlers/<resource> one package per resource; handlers/api holds every /v1 handler, handlers/pages shared props and helpers
 middleware/         /v1 auth (bearer wins over cookie), CSRF unless bearer, admin, agent token
 models/             User model and the session auth provider
 actions/            note intake shared by /v1/notes and MCP
-commands/           artisan-style commands: reset-password, import-ynab
+commands/           artisan-style commands: reset-password, import-ynab, backup
 services/           classifier (Jev) and YNAB client built from env
 database/migrations Laravel migrations (append only); the first adopts the legacy schema
 internal/auth       users, approval, sessions, agent tokens

@@ -8,13 +8,17 @@ import (
 	"go.laravel.com/console"
 
 	"app/bootstrap"
+	"app/commands"
 )
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "serve-migrated" {
 		app, err := laravel.New(bootstrap.Options())
 		if err == nil {
-			err = app.Call(context.Background(), console.New(nil, os.Stdout, os.Stderr), "migrate", "--force")
+			ctx, c := app.Context(context.Background()), console.New(nil, os.Stdout, os.Stderr)
+			if err = commands.BackUpBeforeMigrating(ctx, c); err == nil {
+				err = app.Call(ctx, c, "migrate", "--force")
+			}
 			app.Close()
 		}
 		if err != nil {
