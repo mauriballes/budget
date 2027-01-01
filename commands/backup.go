@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/console"
@@ -48,16 +49,43 @@ func BackUpBeforeMigrating(ctx context.Context, c *console.Console) error {
 	if err != nil || pending == "" {
 		return err
 	}
-	database, err := db.SelectOne[string](ctx, `SELECT file FROM pragma_database_list WHERE name = 'main'`)
+	dir, err := backupsDir(ctx)
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(filepath.Dir(database), "backups", "before-"+pending+".db")
+	path := filepath.Join(dir, "before-"+pending+".db")
 	if err := writeBackup(ctx, path); err != nil {
 		return fmt.Errorf("backup before migrating: %w", err)
 	}
 	c.Success("Backed up to " + path)
 	return nil
+}
+
+func LastBackupBeforeMigrating(ctx context.Context) (*time.Time, error) {
+	dir, err := backupsDir(ctx)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := filepath.Glob(filepath.Join(dir, "before-*.db"))
+	if err != nil {
+		return nil, err
+	}
+	var last *time.Time
+	for _, path := range paths {
+		info, err := os.Stat(path)
+		if err != nil {
+			return nil, err
+		}
+		if made := info.ModTime(); last == nil || made.After(*last) {
+			last = &made
+		}
+	}
+	return last, nil
+}
+
+func backupsDir(ctx context.Context) (string, error) {
+	database, err := db.SelectOne[string](ctx, `SELECT file FROM pragma_database_list WHERE name = 'main'`)
+	return filepath.Join(filepath.Dir(database), "backups"), err
 }
 
 func firstPendingMigration(ctx context.Context) (string, error) {

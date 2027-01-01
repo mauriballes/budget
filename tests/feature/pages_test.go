@@ -20,7 +20,7 @@ import (
 
 func member(t *testing.T, ctx context.Context, email string) *models.User {
 	t.Helper()
-	u, err := auth.Register(ctx, email, "password1", "")
+	u, err := auth.Register(ctx, email, "password1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func member(t *testing.T, ctx context.Context, email string) *models.User {
 		t.Fatal(err)
 	}
 	u.Status = "active"
-	return &models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status, IsAdmin: u.IsAdmin}
+	return &models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status}
 }
 
 func budgetOf(t *testing.T, ctx context.Context, user *models.User) int64 {
@@ -64,12 +64,6 @@ func TestDisabledRegistrationRefusesNewAccountsButNotSignIn(t *testing.T) {
 		t.Fatalf("register while closed: %v, want no account", err)
 	}
 	closed.From("/login").Post("/login", url.Values{"email": {"alice@example.com"}, "password": {"password1"}}).AssertRedirect("/")
-}
-
-func TestTheAdminIsSignedInAfterRegistering(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(map[string]string{"ADMIN_EMAIL": "boss@example.com"})).WithSession(map[string]any{}).WithoutRedirects()
-	client.From("/login").Post("/register", url.Values{"email": {"boss@example.com"}, "password": {"password1"}}).AssertRedirect("/")
-	client.Get("/").AssertOK().AssertProp("auth.user.email", "boss@example.com").AssertProp("auth.user.is_admin", true)
 }
 
 func TestRedirectsKeepHTTPSOnlyBehindTrustedProxies(t *testing.T) {
@@ -110,7 +104,6 @@ func TestPagesShowOnlyTheSignedInUsersData(t *testing.T) {
 	client.ActingAs(bob).Get(fmt.Sprintf("/accounts/%d", acct.ID)).AssertStatus(404)
 	client.ActingAs(bob).Get(fmt.Sprintf("/inbox/%d", draft.ID)).AssertStatus(404)
 	client.ActingAs(bob).Get("/inbox").AssertOK().AssertInertia("Inbox/Index").AssertProp("drafts", []any{}).AssertProp("inboxCount", 0)
-	client.ActingAs(bob).Get("/admin").AssertStatus(403)
 }
 
 func TestPlanActivityListsOneCategorysMonth(t *testing.T) {

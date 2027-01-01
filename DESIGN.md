@@ -102,7 +102,7 @@ The symbol is a stack of white envelopes with an emerald coin, on an emerald rou
 
 ## Icons
 
-Use Lucide, outlined, in the surrounding text color: `size-4` in the sidebar and buttons, `size-5` in the tab bar. Plan is `piggy-bank`, Inbox is `inbox`, Accounts is `landmark`, Reflect is `chart-column`, Year plan is `calendar-range`, Rebalance is `scale`, Settings is `settings`, and Users is `shield-check`, in every menu.
+Use Lucide, outlined, in the surrounding text color: `size-4` in the sidebar and buttons, `size-5` in the tab bar. Plan is `piggy-bank`, Inbox is `inbox`, Accounts is `landmark`, Reflect is `chart-column`, Year plan is `calendar-range`, Rebalance is `scale`, Settings is `settings`, and Admin is `shield-check`, in every menu.
 
 ## Words and formats
 

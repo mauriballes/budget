@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -56,7 +57,11 @@ func TestABackupOfARunningAppRestoresEverything(t *testing.T) {
 	if err := app.Call(ctx, c, "migrate", "--force"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := auth.Register(ctx, "admin@example.com", "password1", "admin@example.com"); err != nil {
+	user, err := auth.Register(ctx, "admin@example.com", "password1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := auth.SetStatus(ctx, user.ID, "active"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,6 +93,9 @@ func TestTheDatabaseIsBackedUpOnlyBeforeAPendingMigration(t *testing.T) {
 
 	app, c := appOnDisk(t, dir)
 	ctx := app.Context(context.Background())
+	if last, err := commands.LastBackupBeforeMigrating(ctx); err != nil || last != nil {
+		t.Fatalf("last backup before any = %v, %v; want none", last, err)
+	}
 	for range 2 {
 		if err := commands.BackUpBeforeMigrating(ctx, c); err != nil {
 			t.Fatal(err)
@@ -103,6 +111,9 @@ func TestTheDatabaseIsBackedUpOnlyBeforeAPendingMigration(t *testing.T) {
 	files, err := os.ReadDir(filepath.Join(dir, "backups"))
 	if err != nil || len(files) != 1 {
 		t.Fatalf("backups = %v, %v; want one", files, err)
+	}
+	if last, err := commands.LastBackupBeforeMigrating(ctx); err != nil || last == nil || time.Since(*last) > time.Hour {
+		t.Fatalf("last backup = %v, %v; want the one just made", last, err)
 	}
 	if n := countIn(t, filepath.Join(dir, "backups", files[0].Name()), `SELECT COUNT(*) FROM accounts WHERE user_id = 7`); n != 1 {
 		t.Fatalf("accounts still owned by user 7 in the backup = %d, want 1", n)

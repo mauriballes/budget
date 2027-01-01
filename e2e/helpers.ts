@@ -1,6 +1,7 @@
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
+import { ADMIN_EMAIL, ADMIN_PASSWORD } from '../playwright.config';
 
-export const ADMIN = { email: 'admin@e2e.test', password: 'admin-pass-1' };
+export const ADMIN = { email: ADMIN_EMAIL, password: ADMIN_PASSWORD };
 export const MONTH = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date()).slice(0, 7);
 export const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date());
 export const dayText = (date: string) =>
@@ -33,8 +34,6 @@ export function api(page: Page) {
 }
 
 export async function signInAdmin(req: APIRequestContext) {
-	const res = await req.post('/v1/auth/register', { data: ADMIN, headers: { 'X-XSRF-TOKEN': await xsrf(req) } });
-	if (!res.ok() && res.status() !== 409) throw new Error(`admin register ${res.status()}`);
 	await call(req, 'POST', '/v1/auth/login', ADMIN);
 }
 

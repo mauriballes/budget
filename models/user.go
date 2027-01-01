@@ -12,7 +12,6 @@ type User struct {
 	Password      string  `json:"-" db:"password_hash"`
 	RememberToken *string `json:"-"`
 	Status        string  `json:"status"`
-	IsAdmin       bool    `json:"is_admin"`
 	CreatedAt     string  `json:"-"`
 	LabsYearPlan  bool    `json:"-"`
 	LabsRebalance bool    `json:"-"`

@@ -40,6 +40,8 @@ func Fail(err error) *web.Response {
 		return Error(http.StatusForbidden, err.Error())
 	case errors.Is(err, auth.ErrRejected):
 		return Error(http.StatusForbidden, "rejected")
+	case errors.Is(err, auth.ErrSuspended):
+		return Error(http.StatusForbidden, "suspended")
 	case errors.Is(err, auth.ErrEmailTaken):
 		return Error(http.StatusConflict, "email taken")
 	case errors.Is(err, ledger.ErrConflict):

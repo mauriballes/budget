@@ -28,11 +28,7 @@ func (*ResetPassword) Arguments() []laravel.Argument {
 
 func (*ResetPassword) Run(ctx context.Context, c *console.Console) error {
 	c.Info("New password (at least 8 characters), then Enter:")
-	in := c.Input
-	if in == nil {
-		in = os.Stdin
-	}
-	if err := ResetPasswordFrom(ctx, c.Args[0], in); err != nil {
+	if err := ResetPasswordFrom(ctx, c.Args[0], input(c)); err != nil {
 		return err
 	}
 	c.Success("Password updated; existing sessions signed out.")
@@ -44,9 +40,24 @@ func ResetPasswordFrom(ctx context.Context, email string, in io.Reader) error {
 	if err != nil {
 		return fmt.Errorf("no user %q: %w", email, err)
 	}
-	line, err := bufio.NewReader(in).ReadString('\n')
-	if err != nil && err != io.EOF {
+	password, err := readPassword(in)
+	if err != nil {
 		return err
 	}
-	return auth.SetPassword(ctx, u.ID, strings.TrimRight(line, "\r\n"))
+	return auth.SetPassword(ctx, u.ID, password)
+}
+
+func input(c *console.Console) io.Reader {
+	if c.Input == nil {
+		return os.Stdin
+	}
+	return c.Input
+}
+
+func readPassword(in io.Reader) (string, error) {
+	line, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && err != io.EOF {
+		return "", err
+	}
+	return strings.TrimRight(line, "\r\n"), nil
 }

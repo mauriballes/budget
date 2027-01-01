@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -33,6 +34,11 @@ func New(env *config.Env, app *laravel.App) Services {
 		Classifier:           classifier,
 		YNAB:                 ynab.NewClient(env.String("YNAB_PAT", "")),
 	}
+}
+
+func (s *Services) IsAdmin(email string) bool {
+	admin := strings.ToLower(strings.TrimSpace(s.AdminEmail))
+	return admin != "" && strings.ToLower(email) == admin
 }
 
 func From(ctx context.Context) *Services {

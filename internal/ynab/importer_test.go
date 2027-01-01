@@ -25,7 +25,7 @@ func setup(t *testing.T) context.Context {
 
 func emptyBudget(t *testing.T, ctx context.Context, email string) int64 {
 	t.Helper()
-	u, err := auth.Register(ctx, email, "password1", "a@example.com")
+	u, err := auth.Register(ctx, email, "password1")
 	if err != nil {
 		t.Fatal(err)
 	}

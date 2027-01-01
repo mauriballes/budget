@@ -37,7 +37,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	u, err := auth.Authenticate(r, form.Email, form.Password)
 	switch {
-	case errors.Is(err, auth.ErrInvalidLogin), errors.Is(err, auth.ErrPending), errors.Is(err, auth.ErrRejected):
+	case errors.Is(err, auth.ErrInvalidLogin), errors.Is(err, auth.ErrPending), errors.Is(err, auth.ErrRejected), errors.Is(err, auth.ErrSuspended):
 		return web.Invalid("email", Refusal(err))
 	case err != nil:
 		return web.Fail(err)
@@ -56,6 +56,8 @@ func Refusal(err error) string {
 		return "An admin has not approved your account yet."
 	case errors.Is(err, auth.ErrRejected):
 		return "An admin rejected your account."
+	case errors.Is(err, auth.ErrSuspended):
+		return "An admin suspended your account."
 	}
 	return err.Error()
 }
@@ -71,6 +73,6 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func LogIn(r *web.Request, u *auth.User) error {
-	user := models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status, IsAdmin: u.IsAdmin, CreatedAt: u.CreatedAt}
+	user := models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status, CreatedAt: u.CreatedAt}
 	return lauth.Login(r, &user, false)
 }
