@@ -1,11 +1,11 @@
 services:
   api:
-    command: go run . migrate --force && go run .
+    command: go run . migrate --force && echo password1 | go run . set-up-admin && go run .
     port: 8080
     health: /healthz
     portal:
       title: Budget (dev)
-      description: Register as admin@example.com to get an approved admin account.
+      description: Sign in as admin@example.com with password1.
     env:
       DATA_DIR: ./data
       SERVER_PORT: "8080"

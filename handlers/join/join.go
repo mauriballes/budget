@@ -85,7 +85,7 @@ func register(r *web.Request, token, email, password string) *web.Response {
 	}
 	var registeredID int64
 	err := db.Transaction(r, func(ctx context.Context) error {
-		user, err := auth.Register(ctx, email, password, "")
+		user, err := auth.Register(ctx, email, password)
 		if err != nil {
 			return err
 		}

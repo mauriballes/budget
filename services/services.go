@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"strings"
 
 	"github.com/posthog/posthog-go/v2"
 	laravel "go.laravel.com"
@@ -36,6 +37,11 @@ func New(env *config.Env, app *laravel.App) Services {
 		YNAB:                 ynab.NewClient(env.String("YNAB_PAT", "")),
 		PostHog:              newPostHog(env),
 	}
+}
+
+func (s *Services) IsAdmin(email string) bool {
+	admin := strings.ToLower(strings.TrimSpace(s.AdminEmail))
+	return admin != "" && strings.ToLower(email) == admin
 }
 
 func From(ctx context.Context) *Services {

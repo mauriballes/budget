@@ -26,7 +26,7 @@
 		...(shared.user?.labs.year_plan ? [{ href: '/year-plan', label: 'Year plan', icon: CalendarRange }] : []),
 		...(shared.user?.labs.rebalance ? [{ href: '/rebalance', label: 'Rebalance', icon: Scale }] : []),
 		{ href: '/settings', label: 'Settings', icon: SettingsIcon },
-		...(shared.user?.is_admin ? [{ href: '/admin', label: 'Users', icon: ShieldCheck }] : [])
+		...(shared.user?.is_admin ? [{ href: '/admin', label: 'Admin', icon: ShieldCheck }] : [])
 	]);
 
 	function active(href: string) {

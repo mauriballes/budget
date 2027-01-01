@@ -26,6 +26,7 @@ import (
 	"app/handlers/members"
 	"app/handlers/passwords"
 	"app/handlers/plan"
+	"app/handlers/platform"
 	"app/handlers/rebalances"
 	"app/handlers/reconciliations"
 	"app/handlers/reflections"
@@ -33,6 +34,7 @@ import (
 	"app/handlers/rejections"
 	"app/handlers/sessions"
 	"app/handlers/settings"
+	"app/handlers/suspensions"
 	"app/handlers/tokens"
 	"app/handlers/transactions"
 	"app/handlers/transfers"
@@ -178,6 +180,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/admin", users.Index)
 			route.Post("/admin/users/{id}/approve", approvals.Store)
 			route.Post("/admin/users/{id}/reject", rejections.Store)
+			route.Post("/admin/users/{id}/suspend", suspensions.Store)
+			route.Delete("/admin/users/{id}/suspend", suspensions.Destroy)
+			route.Get("/admin/platform", platform.Show)
 		})
 	})
 

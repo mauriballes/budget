@@ -11,6 +11,7 @@ import (
 	authstore "app/internal/auth"
 	"app/internal/ledger"
 	"app/models"
+	"app/services"
 )
 
 type APIUser struct{ TokenPermission string }
@@ -52,7 +53,7 @@ func tokenOwner(r *web.Request, token string) (*models.User, *authstore.Token, e
 	if err != nil {
 		return nil, nil, err
 	}
-	return &models.User{ID: owner.ID, Email: owner.Email, Password: owner.PasswordHash, Status: owner.Status, IsAdmin: owner.IsAdmin, CreatedAt: owner.CreatedAt}, granted, nil
+	return &models.User{ID: owner.ID, Email: owner.Email, Password: owner.PasswordHash, Status: owner.Status, CreatedAt: owner.CreatedAt}, granted, nil
 }
 
 type SessionOnly struct{}
@@ -67,8 +68,8 @@ func (SessionOnly) Handle(r *web.Request, next web.Next) *web.Response {
 type Admin struct{}
 
 func (Admin) Handle(r *web.Request, next web.Next) *web.Response {
-	if !models.CurrentUser(r).IsAdmin {
-		return api.Error(http.StatusForbidden, "forbidden")
+	if !services.From(r).IsAdmin(models.CurrentUser(r).Email) {
+		return api.Error(http.StatusNotFound, "not found")
 	}
 	return next(r)
 }

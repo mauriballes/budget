@@ -60,6 +60,9 @@ func setupApp(t *testing.T, c jev.Classifier) (*httptest.Server, *laravel.App) {
 	if err := app.Call(context.Background(), console.New(nil, &out, &out), "migrate", "--force"); err != nil {
 		t.Fatalf("migrate: %v\n%s", err, out.String())
 	}
+	if err := app.Call(context.Background(), console.New(strings.NewReader("password1\n"), &out, &out), "set-up-admin"); err != nil {
+		t.Fatalf("set up admin: %v\n%s", err, out.String())
+	}
 	ts := httptest.NewServer(app)
 	t.Cleanup(ts.Close)
 	return ts, app
@@ -69,9 +72,6 @@ func loginAdmin(t *testing.T, ts *httptest.Server) *client {
 	t.Helper()
 	c := newClient(t, ts.URL)
 	var u map[string]any
-	if st := c.json("POST", "/v1/auth/register", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u); st != 201 {
-		t.Fatalf("register admin %d", st)
-	}
 	if st := c.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u); st != 200 {
 		t.Fatalf("login admin %d", st)
 	}
@@ -200,18 +200,15 @@ func TestPendingCannotLogin(t *testing.T) {
 	}
 }
 
-func TestAdminAutoApproveAndIsolation(t *testing.T) {
+func TestAdminAndIsolation(t *testing.T) {
 	ts := setup(t)
 	admin := newClient(t, ts.URL)
 	var u map[string]any
-	if st := admin.json("POST", "/v1/auth/register", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u); st != 201 {
-		t.Fatalf("register admin %d", st)
+	if st := admin.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u); st != 200 {
+		t.Fatalf("login %d", st)
 	}
 	if u["is_admin"] != true || u["status"] != "active" {
 		t.Fatalf("admin %+v", u)
-	}
-	if st := admin.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u); st != 200 {
-		t.Fatalf("login %d", st)
 	}
 
 	other := newClient(t, ts.URL)
@@ -244,7 +241,6 @@ func TestAssignRTAAndCover(t *testing.T) {
 	ts := setupClassifier(t, jev.Fake{Choice: "Groceries (BOB)"})
 	c := newClient(t, ts.URL)
 	var u map[string]any
-	c.json("POST", "/v1/auth/register", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u)
 	c.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u)
 
 	var acct map[string]any
@@ -331,7 +327,6 @@ func TestSameCurrencyTransferAndCrossCurrencyRejected(t *testing.T) {
 	ts := setup(t)
 	c := newClient(t, ts.URL)
 	var u map[string]any
-	c.json("POST", "/v1/auth/register", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u)
 	c.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u)
 
 	var bob, usd, sav map[string]any
@@ -370,7 +365,6 @@ func TestAgentTokenCannotTouchOtherUser(t *testing.T) {
 	ts := setup(t)
 	admin := newClient(t, ts.URL)
 	var u map[string]any
-	admin.json("POST", "/v1/auth/register", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u)
 	admin.json("POST", "/v1/auth/login", map[string]string{"email": "admin@example.com", "password": "password1"}, nil, &u)
 
 	other := newClient(t, ts.URL)
@@ -418,7 +412,7 @@ func TestCookieCannotPostNotes(t *testing.T) {
 	}
 }
 
-func TestNonAdminForbiddenOnAdminRoutes(t *testing.T) {
+func TestAdminRoutesAreMissingForOtherUsers(t *testing.T) {
 	ts := setup(t)
 	admin := loginAdmin(t, ts)
 	other := newClient(t, ts.URL)
@@ -433,10 +427,10 @@ func TestNonAdminForbiddenOnAdminRoutes(t *testing.T) {
 	if st := other.json("POST", "/v1/auth/login", map[string]string{"email": "o@example.com", "password": "password1"}, nil, &u); st != 200 {
 		t.Fatalf("login %d", st)
 	}
-	if st := other.json("GET", "/v1/admin/users", nil, nil, &u); st != 403 {
+	if st := other.json("GET", "/v1/admin/users", nil, nil, &u); st != 404 {
 		t.Fatalf("list users %d %+v", st, u)
 	}
-	if st := other.json("POST", "/v1/admin/users/"+itoa(oid)+"/approve", map[string]any{}, nil, &u); st != 403 {
+	if st := other.json("POST", "/v1/admin/users/"+itoa(oid)+"/approve", map[string]any{}, nil, &u); st != 404 {
 		t.Fatalf("approve as non-admin %d %+v", st, u)
 	}
 }

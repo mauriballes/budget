@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -12,6 +13,7 @@ import (
 	"app/handlers/pages"
 	"app/internal/ledger"
 	"app/models"
+	"app/services"
 )
 
 const viewOnly = "you can only view this budget"
@@ -20,7 +22,7 @@ type SessionBudget struct{}
 
 func (SessionBudget) Handle(r *web.Request, next web.Next) *web.Response {
 	user := models.CurrentUser(r)
-	if user == nil {
+	if user == nil || inAdminArea(r, user) {
 		return next(r)
 	}
 	id, _ := r.Session().Value[int64](pages.SessionBudgetKey)
@@ -32,6 +34,11 @@ func (SessionBudget) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	return next(r.WithContext(models.WithBudget(r, budget)))
+}
+
+func inAdminArea(r *web.Request, user *models.User) bool {
+	path := r.URL.Path
+	return (path == "/admin" || strings.HasPrefix(path, "/admin/")) && services.From(r).IsAdmin(user.Email)
 }
 
 type WriteToShownBudget struct{}

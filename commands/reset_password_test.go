@@ -12,8 +12,11 @@ import (
 
 func TestResetPassword(t *testing.T) {
 	ctx := tests.New(t).Context()
-	_, err := auth.Register(ctx, "admin@example.com", "forgotten-1", "admin@example.com")
+	user, err := auth.Register(ctx, "admin@example.com", "forgotten-1")
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := auth.SetStatus(ctx, user.ID, "active"); err != nil {
 		t.Fatal(err)
 	}
 

@@ -21,6 +21,8 @@ var (
 	ErrForbidden            = errors.New("forbidden")
 	ErrPending              = errors.New("pending approval")
 	ErrRejected             = errors.New("rejected")
+	ErrSuspended            = errors.New("suspended")
+	ErrOwnAccess            = errors.New("you can't change your own access")
 	ErrEmailTaken           = errors.New("email taken")
 	ErrRegistrationDisabled = errors.New("registration is closed")
 	ErrInvalidLogin         = errors.New("invalid email or password")
@@ -36,11 +38,10 @@ type User struct {
 	Email        string
 	PasswordHash string
 	Status       string
-	IsAdmin      bool
 	CreatedAt    string
 }
 
-func Register(ctx context.Context, email, password, adminEmail string) (*User, error) {
+func Register(ctx context.Context, email, password string) (*User, error) {
 	email = strings.TrimSpace(strings.ToLower(email))
 	if email == "" || len(password) < 8 {
 		return nil, fmt.Errorf("email required and password at least 8 characters")
@@ -49,15 +50,10 @@ func Register(ctx context.Context, email, password, adminEmail string) (*User, e
 	if err != nil {
 		return nil, err
 	}
-	status := "pending"
-	admin := strings.EqualFold(email, adminEmail) && adminEmail != ""
-	if admin {
-		status = "active"
-	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	res, err := db.From(ctx).ExecContext(ctx,
-		`INSERT INTO users (email, password_hash, status, is_admin, created_at) VALUES (?, ?, ?, ?, ?)`,
-		email, string(hash), status, boolToInt(admin), now,
+		`INSERT INTO users (email, password_hash, status, created_at) VALUES (?, ?, 'pending', ?)`,
+		email, string(hash), now,
 	)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
@@ -66,7 +62,7 @@ func Register(ctx context.Context, email, password, adminEmail string) (*User, e
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	return &User{ID: id, Email: email, PasswordHash: string(hash), Status: status, IsAdmin: admin, CreatedAt: now}, nil
+	return &User{ID: id, Email: email, PasswordHash: string(hash), Status: "pending", CreatedAt: now}, nil
 }
 
 func Authenticate(ctx context.Context, email, password string) (*User, error) {
@@ -85,38 +81,38 @@ func Authenticate(ctx context.Context, email, password string) (*User, error) {
 		return nil, ErrPending
 	case "rejected":
 		return nil, ErrRejected
+	case "suspended":
+		return nil, ErrSuspended
 	}
 	return u, nil
 }
 
 func ByEmail(ctx context.Context, email string) (*User, error) {
 	return scanUser(db.From(ctx).QueryRowContext(ctx,
-		`SELECT id, email, password_hash, status, is_admin, created_at FROM users WHERE email = ? COLLATE NOCASE`,
+		`SELECT id, email, password_hash, status, created_at FROM users WHERE email = ? COLLATE NOCASE`,
 		strings.TrimSpace(email),
 	))
 }
 
 func ByID(ctx context.Context, id int64) (*User, error) {
 	return scanUser(db.From(ctx).QueryRowContext(ctx,
-		`SELECT id, email, password_hash, status, is_admin, created_at FROM users WHERE id = ?`, id,
+		`SELECT id, email, password_hash, status, created_at FROM users WHERE id = ?`, id,
 	))
 }
 
 func scanUser(row *sql.Row) (*User, error) {
 	var u User
-	var admin int
-	if err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Status, &admin, &u.CreatedAt); err != nil {
+	if err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Status, &u.CreatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
-	u.IsAdmin = admin == 1
 	return &u, nil
 }
 
 func ListUsers(ctx context.Context) ([]User, error) {
-	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, email, password_hash, status, is_admin, created_at FROM users ORDER BY id`)
+	rows, err := db.From(ctx).QueryContext(ctx, `SELECT id, email, password_hash, status, created_at FROM users ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -124,18 +120,16 @@ func ListUsers(ctx context.Context) ([]User, error) {
 	var out []User
 	for rows.Next() {
 		var u User
-		var admin int
-		if err := rows.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Status, &admin, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Status, &u.CreatedAt); err != nil {
 			return nil, err
 		}
-		u.IsAdmin = admin == 1
 		out = append(out, u)
 	}
 	return out, rows.Err()
 }
 
 func SetStatus(ctx context.Context, id int64, status string) error {
-	if status != "active" && status != "rejected" && status != "pending" {
+	if status != "active" && status != "rejected" && status != "suspended" {
 		return fmt.Errorf("invalid status")
 	}
 	res, err := db.From(ctx).ExecContext(ctx, `UPDATE users SET status = ? WHERE id = ?`, status, id)
@@ -269,11 +263,4 @@ func randomHex(n int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
-}
-
-func boolToInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }

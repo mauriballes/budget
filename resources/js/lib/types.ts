@@ -17,7 +17,7 @@ export type Budget = { id: number; name: string; access: 'owner' | 'edit' | 'vie
 
 export type DeletedBudget = { id: number; name: string; restorable_until: string };
 
-export type Member = { user_id: number; email: string; access: 'edit' | 'view'; status: 'active' | 'pending' | 'rejected' };
+export type Member = { user_id: number; email: string; access: 'edit' | 'view'; status: ManagedUser['status'] };
 
 export type Invitation = {
 	id: number;
@@ -28,7 +28,7 @@ export type Invitation = {
 	expires_at: string;
 };
 
-export type ManagedUser = Omit<User, 'labs'> & { status: 'pending' | 'active' | 'rejected' };
+export type ManagedUser = Omit<User, 'labs'> & { status: 'pending' | 'active' | 'rejected' | 'suspended'; created_at: string };
 
 export type Account = {
 	id: number;

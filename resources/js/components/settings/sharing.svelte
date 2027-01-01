@@ -17,7 +17,7 @@
 		{ value: 'edit', label: 'Can edit' }
 	];
 	const label = (access: string) => ACCESS.find((a) => a.value === access)?.label;
-	const STATUS = { active: '', pending: ', waiting for admin approval', rejected: ', account rejected' };
+	const STATUS = { active: '', pending: ', waiting for admin approval', rejected: ', account rejected', suspended: ', account suspended' };
 	const form = useForm({ email: '', access: 'view' });
 	const created = $derived((page.flash as { invitation?: { email: string; link: string } }).invitation);
 

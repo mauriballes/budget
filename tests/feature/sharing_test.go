@@ -176,7 +176,7 @@ func TestInvitationsWorkOnceForAnExistingAccount(t *testing.T) {
 	alice, bob, eve := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com"), member(t, ctx, "eve@example.com")
 	home := budgetOf(t, ctx, alice)
 	owner := client.ActingAs(alice).From("/settings")
-	if _, err := auth.Register(ctx, "pending@example.com", "password1", ""); err != nil {
+	if _, err := auth.Register(ctx, "pending@example.com", "password1"); err != nil {
 		t.Fatal(err)
 	}
 	rejected := member(t, ctx, "rejected@example.com")
@@ -274,8 +274,8 @@ func TestAnInvitedNewcomerWaitsForApprovalAndThenOpensTheSharedBudget(t *testing
 		if err != nil {
 			t.Fatal(err)
 		}
-		if user.Status != "pending" || user.IsAdmin {
-			t.Fatalf("%s joined as %s, admin %v", email, user.Status, user.IsAdmin)
+		if user.Status != "pending" {
+			t.Fatalf("%s joined as %s", email, user.Status)
 		}
 		client.From("/login").Post("/login", login(email)).AssertInvalidMessage("email", "An admin has not approved your account yet.")
 		return user

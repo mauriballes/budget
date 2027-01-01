@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, signInNewUser, uniqueEmail, xsrf } from './helpers';
+import { ADMIN, signInNewUser, uniqueEmail } from './helpers';
 
 async function register(page: import('@playwright/test').Page, email: string) {
 	await page.goto('/login');
@@ -17,16 +17,15 @@ async function signIn(page: import('@playwright/test').Page, email: string, pass
 	await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-async function adminActs(browser: import('@playwright/test').Browser, email: string, action: 'Approve' | 'Reject') {
+async function adminActs(browser: import('@playwright/test').Browser, email: string, action: 'Approve' | 'Reject' | 'Suspend' | 'Restore') {
 	const ctx = await browser.newContext();
 	const page = await ctx.newPage();
-	const res = await page.request.post('/v1/auth/register', { data: ADMIN, headers: { 'X-XSRF-TOKEN': await xsrf(page.request) } });
-	expect([201, 409]).toContain(res.status());
 	await signIn(page, ADMIN.email, ADMIN.password);
-	await page.getByRole('link', { name: 'Users' }).click();
+	await page.getByRole('link', { name: 'Admin' }).click();
+	await expect(page.getByRole('status', { name: /Ready to Assign/ })).toHaveCount(0);
 	const row = page.getByRole('row', { name: email });
 	await row.getByRole('button', { name: action }).click();
-	await expect(row).toContainText(action === 'Approve' ? 'active' : 'rejected');
+	await expect(row).toContainText({ Approve: 'active', Reject: 'rejected', Suspend: 'suspended', Restore: 'active' }[action]);
 	await ctx.close();
 }
 
@@ -52,6 +51,22 @@ test('a rejected user cannot sign in', async ({ page, browser }) => {
 	await signIn(page, email);
 	await expect(page.getByRole('alert')).toHaveText('An admin rejected your account.');
 	await expect(page).toHaveURL(/\/login$/);
+});
+
+test('a suspended user is signed out until an admin restores the account', async ({ page, browser }) => {
+	const user = await signInNewUser(page, 'suspended');
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0);
+
+	await adminActs(browser, user.email, 'Suspend');
+	await page.goto('/accounts');
+	await expect(page).toHaveURL(/\/login$/);
+	await signIn(page, user.email);
+	await expect(page.getByRole('alert')).toHaveText('An admin suspended your account.');
+
+	await adminActs(browser, user.email, 'Restore');
+	await signIn(page, user.email);
+	await expect(page).toHaveURL('/accounts');
 });
 
 test('signed-out visits land on the login page', async ({ page }) => {

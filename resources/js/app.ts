@@ -1,6 +1,7 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/svelte';
 import { toast } from 'svelte-sonner';
+import AdminLayout from './layouts/admin-layout.svelte';
 import AppLayout from './layouts/app-layout.svelte';
 import { shared } from './lib/shared.svelte.js';
 
@@ -15,6 +16,10 @@ router.on('before', (event) => {
 });
 
 void createInertiaApp({
-	layout: (name, page) => (name === 'Login' || name === 'Join' || !(page.props as { auth?: { user?: unknown } }).auth?.user ? undefined : AppLayout),
+	layout: (name, page) => {
+		const props = page.props as { auth?: { user?: unknown }; budget?: unknown };
+		if (name === 'Login' || name === 'Join' || !props.auth?.user) return undefined;
+		return props.budget ? AppLayout : AdminLayout;
+	},
 	progress: { color: 'var(--emerald)' }
 });

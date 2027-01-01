@@ -17,7 +17,7 @@ go vet ./... && go test ./...   # CI does not run vet
 npm run check                   # svelte-check
 npm run lint:comments
 npm run test:e2e                # builds first; stop the Vite dev service before running it
-amp orb services ensure         # dev app in an orb; register as admin@example.com
+amp orb services ensure         # dev app in an orb; sign in as admin@example.com, password1
 ```
 
 ## Rules
@@ -30,6 +30,7 @@ Breaking one is a bug even if tests pass.
 - **View access never writes.** A new route that writes to a budget's contents goes behind `EditBudget` (web) or `APIEditBudget` (`/v1`), and into `TestAViewerReadsEverythingAndWritesNothing` (`docs/adr/0011-sharing-budgets.md`).
 - **Agents never post to the ledger without the user's confirm.** Notes create drafts, and Jev and the MCP tools never write the ledger. Only a `full` token can, through `/v1`, and its agent must ask the user first.
 - **A bearer token never falls back to the cookie.** `POST /v1/notes` and `/mcp` accept only a bearer token. On other `/v1` routes, a request with a bearer token is that token's user or a 401. No token may manage tokens, users, or passwords, and a `notes` token gets a 403 on ledger routes (`docs/adr/0002-agent-doors.md`).
+- **`ADMIN_EMAIL` alone decides who is admin**, checked on every request. `/admin` loads no budget, and an admin never sees another user's ledger; everyone else gets a 404 there (`docs/adr/0015-admin-area.md`).
 - **Labs experiments write to the ledger only when the user presses a button that says what it will save**, through the core ledger functions. Each is off by default behind the user's own switch, and its routes answer 404 while it is off (`docs/adr/0013-labs.md`).
 - **`/v1` JSON shapes stay stable.** Agents depend on them.
 - Months are `YYYY-MM` in `America/La_Paz`.

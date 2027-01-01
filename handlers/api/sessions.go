@@ -18,8 +18,8 @@ type credentials struct {
 	Password string `json:"password"`
 }
 
-func userJSON(u *auth.User) map[string]any {
-	return map[string]any{"id": u.ID, "email": u.Email, "status": u.Status, "is_admin": u.IsAdmin}
+func userJSON(r *web.Request, id int64, email, status string) map[string]any {
+	return map[string]any{"id": id, "email": email, "status": status, "is_admin": services.From(r).IsAdmin(email)}
 }
 
 func Register(r *web.Request) *web.Response {
@@ -30,12 +30,12 @@ func Register(r *web.Request) *web.Response {
 	if bad != nil {
 		return bad
 	}
-	u, err := auth.Register(r, body.Email, body.Password, services.From(r).AdminEmail)
+	u, err := auth.Register(r, body.Email, body.Password)
 	if err != nil {
 		return Fail(err)
 	}
 	services.CaptureAs(r, u.ID, "user_registered", map[string]any{"status": u.Status, "source": "api"})
-	return JSON(http.StatusCreated, userJSON(u))
+	return JSON(http.StatusCreated, userJSON(r, u.ID, u.Email, u.Status))
 }
 
 func Login(r *web.Request) *web.Response {
@@ -47,14 +47,12 @@ func Login(r *web.Request) *web.Response {
 	if err != nil {
 		return Fail(err)
 	}
-	user := models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status, IsAdmin: u.IsAdmin, CreatedAt: u.CreatedAt}
+	user := models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status, CreatedAt: u.CreatedAt}
 	if err := lauth.Login(r, &user, false); err != nil {
 		return Fail(err)
 	}
-	services.IdentifyUser(r, u.ID, map[string]any{"email": u.Email, "is_admin": u.IsAdmin, "status": u.Status})
-	services.CaptureAs(r, u.ID, "user_logged_in", map[string]any{"source": "api"})
-	services.LogUserInfo(r, u.ID, "user logged in", "source", "api")
-	return JSON(http.StatusOK, userJSON(u))
+	services.CaptureLogin(r, u, "api")
+	return JSON(http.StatusOK, userJSON(r, u.ID, u.Email, u.Status))
 }
 
 func Logout(r *web.Request) *web.Response {
@@ -67,7 +65,8 @@ func Logout(r *web.Request) *web.Response {
 }
 
 func Me(r *web.Request) *web.Response {
-	return JSON(http.StatusOK, models.CurrentUser(r))
+	u := models.CurrentUser(r)
+	return JSON(http.StatusOK, userJSON(r, u.ID, u.Email, u.Status))
 }
 
 func ChangePassword(r *web.Request) *web.Response {
@@ -99,8 +98,8 @@ func ListUsers(r *web.Request) *web.Response {
 		return Fail(err)
 	}
 	out := make([]map[string]any, 0, len(users))
-	for i := range users {
-		out = append(out, userJSON(&users[i]))
+	for _, u := range users {
+		out = append(out, userJSON(r, u.ID, u.Email, u.Status))
 	}
 	return JSON(http.StatusOK, out)
 }
@@ -114,9 +113,12 @@ func RejectUser(r *web.Request) *web.Response {
 }
 
 func setStatus(r *web.Request, status string) *web.Response {
+	if pathID(r) == userID(r) {
+		return Fail(auth.ErrOwnAccess)
+	}
 	if err := auth.SetStatus(r, pathID(r), status); err != nil {
 		return Fail(err)
 	}
-	services.Capture(r, "user_status_changed", map[string]any{"new_status": status, "source": "api"})
+	services.Capture(r, "user_status_changed", map[string]any{"changed_user_id": pathID(r), "new_status": status, "source": "api"})
 	return JSON(http.StatusOK, map[string]string{"status": status})
 }

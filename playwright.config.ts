@@ -8,6 +8,7 @@ const dataDir = join(tmpdir(), `budget-e2e-${APP_PORT}`);
 const app = process.env.E2E_BINARY ?? 'go run .';
 
 export const ADMIN_EMAIL = 'admin@e2e.test';
+export const ADMIN_PASSWORD = 'admin-pass-1';
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -31,7 +32,7 @@ export default defineConfig({
 			reuseExistingServer: false
 		},
 		{
-			command: `rm -rf ${dataDir} && ${app} migrate --force && ${app}`,
+			command: `rm -rf ${dataDir} && ${app} migrate --force && echo ${ADMIN_PASSWORD} | ${app} set-up-admin && ${app}`,
 			url: `http://127.0.0.1:${APP_PORT}/healthz`,
 			reuseExistingServer: false,
 			timeout: 120_000,

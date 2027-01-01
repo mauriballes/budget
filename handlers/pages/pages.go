@@ -17,6 +17,7 @@ import (
 	"app/internal/ledger"
 	"app/internal/money"
 	"app/models"
+	"app/services"
 )
 
 const SessionBudgetKey = "budget_id"
@@ -27,13 +28,17 @@ func Share(r *web.Request) (inertia.Props, error) {
 	if user == nil {
 		return inertia.Props{"auth.user": nil, "month": month}, nil
 	}
+	account := map[string]any{"id": user.ID, "email": user.Email, "is_admin": services.From(r).IsAdmin(user.Email), "labs": map[string]bool{"year_plan": user.LabsYearPlan, "rebalance": user.LabsRebalance}}
 	budget := models.CurrentBudget(r)
+	if budget == nil {
+		return inertia.Props{"auth.user": account, "month": month}, nil
+	}
 	return inertia.Props{
 		"budget": budget,
 		"budgets": inertia.Lazy(func(ctx context.Context) ([]ledger.Budget, error) {
 			return ledger.ListBudgets(ctx, user.ID)
 		}),
-		"auth.user": map[string]any{"id": user.ID, "email": user.Email, "is_admin": user.IsAdmin, "labs": map[string]bool{"year_plan": user.LabsYearPlan, "rebalance": user.LabsRebalance}},
+		"auth.user": account,
 		"month":     month,
 		"accounts": inertia.Lazy(func(ctx context.Context) ([]ledger.Account, error) {
 			return OrEmpty(ledger.ListAccounts(ctx, budget.ID))
