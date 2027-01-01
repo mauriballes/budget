@@ -5,6 +5,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 type NewTransaction struct {
@@ -31,6 +32,7 @@ func Store(r *web.Request) *web.Response {
 	}); err != nil {
 		return pages.Invalid("amount", err)
 	}
+	services.Capture(r, "transaction_created", map[string]any{"account_id": form.AccountID, "categorized": form.CategoryID != nil, "is_outflow": form.Amount < 0})
 	pages.Toast(r, "Transaction saved")
 	return web.Back()
 }

@@ -39,6 +39,12 @@ func AddNote(ctx context.Context, budgetID int64, text string, accountID *int64,
 	if err != nil {
 		return nil, err
 	}
+	services.Capture(ctx, "draft_note_added", map[string]any{
+		"budget_id":          budgetID,
+		"category_suggested": suggested != nil,
+		"amount_parsed":      perr == nil,
+		"has_account":        accountID != nil,
+	})
 	return &NoteResponse{Draft: d, Category: noteCategory(ctx, budgetID, d)}, nil
 }
 

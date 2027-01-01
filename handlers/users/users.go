@@ -9,6 +9,7 @@ import (
 	"app/handlers/pages"
 	"app/internal/auth"
 	"app/models"
+	"app/services"
 )
 
 type User struct {
@@ -51,6 +52,7 @@ func SetStatus(r *web.Request, status, verb string) *web.Response {
 	if err := auth.SetStatus(r, id, status); err != nil {
 		return pages.Invalid("user", err)
 	}
+	services.Capture(r, "user_status_changed", map[string]any{"new_status": status, "source": "web"})
 	pages.Toast(r, "%s %s", verb, u.Email)
 	return web.Back()
 }

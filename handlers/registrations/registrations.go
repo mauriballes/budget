@@ -32,6 +32,7 @@ func Store(r *web.Request) *web.Response {
 	case err != nil:
 		return web.Invalid("email", err.Error())
 	}
+	services.CaptureAs(r, u.ID, "user_registered", map[string]any{"status": u.Status, "source": "web"})
 	if u.Status == "pending" {
 		inertia.Flash(r, "registered", true)
 		return web.Back()

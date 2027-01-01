@@ -8,6 +8,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 type NewAccount struct {
@@ -55,9 +56,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := ledger.CreateAccount(r, pages.BudgetID(r), form.Name, form.Type, form.Currency, form.StartingBalance, form.Date); err != nil {
+	account, err := ledger.CreateAccount(r, pages.BudgetID(r), form.Name, form.Type, form.Currency, form.StartingBalance, form.Date)
+	if err != nil {
 		return pages.Invalid("name", err)
 	}
+	services.Capture(r, "account_created", map[string]any{"account_id": account.ID, "account_type": account.Type, "currency": account.Currency})
 	pages.Toast(r, "Added %s", form.Name)
 	return web.Back()
 }

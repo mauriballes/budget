@@ -6,6 +6,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/auth"
+	"app/services"
 )
 
 type NewToken struct {
@@ -25,6 +26,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return pages.Invalid("name", err)
 	}
+	services.Capture(r, "access_token_created", map[string]any{"permission": form.Permission, "source": "web"})
 	inertia.Flash(r, "token", plain)
 	return web.Back()
 }

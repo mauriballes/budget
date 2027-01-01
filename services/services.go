@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 
+	"github.com/posthog/posthog-go/v2"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
@@ -15,6 +16,7 @@ type Services struct {
 	RegistrationDisabled bool
 	Classifier           jev.Classifier
 	YNAB                 *ynab.Client
+	PostHog              posthog.Client
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -32,6 +34,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		RegistrationDisabled: env.Bool("REGISTRATION_DISABLED", false),
 		Classifier:           classifier,
 		YNAB:                 ynab.NewClient(env.String("YNAB_PAT", "")),
+		PostHog:              newPostHog(env),
 	}
 }
 

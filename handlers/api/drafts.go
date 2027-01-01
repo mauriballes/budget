@@ -10,6 +10,7 @@ import (
 	"app/actions"
 	"app/internal/ledger"
 	"app/internal/money"
+	"app/services"
 )
 
 func CreateNote(r *web.Request) *web.Response {
@@ -53,6 +54,7 @@ func ConfirmDraft(r *web.Request) *web.Response {
 	if err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "draft_confirmed", map[string]any{"category_id": body.CategoryID, "account_id": body.AccountID, "overspent": res.Overspent, "source": "api"})
 	return JSON(http.StatusOK, res)
 }
 
@@ -60,6 +62,7 @@ func DeleteDraft(r *web.Request) *web.Response {
 	if err := ledger.DeleteDraft(r, budgetID(r), pathID(r)); err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "draft_dismissed", map[string]any{"source": "api"})
 	return web.NoContent()
 }
 

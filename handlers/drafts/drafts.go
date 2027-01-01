@@ -8,6 +8,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 func Index(r *web.Request) *web.Response {
@@ -58,6 +59,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := ledger.DeleteDraft(r, pages.BudgetID(r), id); err != nil {
 		return pages.Invalid("draft", err)
 	}
+	services.Capture(r, "draft_dismissed", map[string]any{"source": "web"})
 	pages.Toast(r, "Draft dismissed")
 	return web.Redirect("/inbox")
 }

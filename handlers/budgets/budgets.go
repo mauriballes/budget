@@ -5,6 +5,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 type BudgetName struct {
@@ -20,6 +21,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return pages.Invalid("name", err)
 	}
+	services.Capture(r, "budget_created", map[string]any{"budget_id": budget.ID})
 	return pages.OpenBudget(r, budget)
 }
 

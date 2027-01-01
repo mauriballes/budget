@@ -72,5 +72,11 @@ func Destroy(r *web.Request) *web.Response {
 
 func LogIn(r *web.Request, u *auth.User) error {
 	user := models.User{ID: u.ID, Email: u.Email, Password: u.PasswordHash, Status: u.Status, IsAdmin: u.IsAdmin, CreatedAt: u.CreatedAt}
-	return lauth.Login(r, &user, false)
+	if err := lauth.Login(r, &user, false); err != nil {
+		return err
+	}
+	services.IdentifyUser(r, u.ID, map[string]any{"email": u.Email, "is_admin": u.IsAdmin, "status": u.Status})
+	services.CaptureAs(r, u.ID, "user_logged_in", map[string]any{"source": "web"})
+	services.LogUserInfo(r, u.ID, "user logged in", "source", "web")
+	return nil
 }

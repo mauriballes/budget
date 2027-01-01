@@ -8,6 +8,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 type Confirm struct {
@@ -38,6 +39,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return pages.Invalid("confirm", err)
 	}
+	services.Capture(r, "draft_confirmed", map[string]any{"category_id": form.CategoryID, "account_id": form.AccountID, "overspent": res.Overspent, "source": "web"})
 	confirmed := Confirmed{ConfirmResult: res, Month: res.Transaction.Date[:7]}
 	if c, err := ledger.GetCategory(r, bid, form.CategoryID); err == nil {
 		confirmed.CategoryName = c.Name
