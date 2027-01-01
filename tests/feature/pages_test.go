@@ -66,6 +66,12 @@ func TestDisabledRegistrationRefusesNewAccountsButNotSignIn(t *testing.T) {
 	closed.From("/login").Post("/login", url.Values{"email": {"alice@example.com"}, "password": {"password1"}}).AssertRedirect("/")
 }
 
+func TestTheAdminIsSignedInAfterRegistering(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"ADMIN_EMAIL": "boss@example.com"})).WithSession(map[string]any{}).WithoutRedirects()
+	client.From("/login").Post("/register", url.Values{"email": {"boss@example.com"}, "password": {"password1"}}).AssertRedirect("/")
+	client.Get("/").AssertOK().AssertProp("auth.user.email", "boss@example.com").AssertProp("auth.user.is_admin", true)
+}
+
 func TestRedirectsKeepHTTPSOnlyBehindTrustedProxies(t *testing.T) {
 	caddy := func(client *laraveltest.Client) *laraveltest.Client {
 		return client.WithIP("203.0.113.40").WithHeader("X-Forwarded-Proto", "https").WithoutRedirects()

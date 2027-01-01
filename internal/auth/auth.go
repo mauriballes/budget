@@ -66,7 +66,7 @@ func Register(ctx context.Context, email, password, adminEmail string) (*User, e
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	return &User{ID: id, Email: email, Status: status, IsAdmin: admin, CreatedAt: now}, nil
+	return &User{ID: id, Email: email, PasswordHash: string(hash), Status: status, IsAdmin: admin, CreatedAt: now}, nil
 }
 
 func Authenticate(ctx context.Context, email, password string) (*User, error) {
