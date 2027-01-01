@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/ledger"
+	"app/services"
 )
 
 func ListAccounts(r *web.Request) *web.Response {
@@ -35,6 +36,7 @@ func CreateAccount(r *web.Request) *web.Response {
 	if err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "account_created", map[string]any{"account_id": a.ID, "account_type": a.Type, "currency": a.Currency, "source": "api"})
 	return JSON(http.StatusCreated, a)
 }
 
@@ -111,6 +113,7 @@ func CreateTransaction(r *web.Request) *web.Response {
 	if err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "transaction_created", map[string]any{"account_id": body.AccountID, "categorized": body.CategoryID != nil, "is_outflow": body.Amount < 0, "source": "api"})
 	return JSON(http.StatusCreated, t)
 }
 
@@ -158,5 +161,6 @@ func CreateTransfer(r *web.Request) *web.Response {
 	if err := ledger.Transfer(r, budgetID(r), body.FromAccountID, body.ToAccountID, body.Amount, body.Date, body.Memo); err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "transfer_created", map[string]any{"from_account_id": body.FromAccountID, "to_account_id": body.ToAccountID, "source": "api"})
 	return JSON(http.StatusCreated, map[string]string{"ok": "true"})
 }

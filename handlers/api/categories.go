@@ -10,6 +10,7 @@ import (
 
 	"app/actions"
 	"app/internal/ledger"
+	"app/services"
 )
 
 func ListCategories(r *web.Request) *web.Response {
@@ -145,6 +146,7 @@ func Assign(r *web.Request) *web.Response {
 	if err := ledger.Assign(r, budgetID(r), body.CategoryID, body.Month, body.Amount); err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "budget_assigned", map[string]any{"category_id": body.CategoryID, "month": body.Month, "is_cover": false, "is_withdrawal": body.Amount < 0, "source": "api"})
 	return JSON(http.StatusOK, map[string]string{"ok": "true"})
 }
 
@@ -161,6 +163,7 @@ func Cover(r *web.Request) *web.Response {
 	if err := ledger.Cover(r, budgetID(r), body.FromCategoryID, body.ToCategoryID, body.Month, body.Amount); err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "category_covered", map[string]any{"from_category_id": body.FromCategoryID, "to_category_id": body.ToCategoryID, "month": body.Month, "source": "api"})
 	return JSON(http.StatusOK, map[string]string{"ok": "true"})
 }
 

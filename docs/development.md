@@ -57,6 +57,8 @@ In Settings, the owner enters an email, picks view or edit, and sends the link i
 
 `.github/workflows/deploy.yml` tests, builds the image with `crane`, and deploys, all on the self-hosted runner on Danma (`docs/adr/0009-deploy-on-danma.md`). On the VPS, `add-app.sh --name budget --domain … --port … --image ghcr.io/<owner>/budget:latest`. Secret: `DEPLOY_SSH_KEY`. Runtime env: `ADMIN_EMAIL`, `SESSION_SECRET`, `TYPESAFE_API_KEY` (the image sets `PORT=8080` and `DATA_DIR=/data`). Optional: `APP_URL=https://<domain>` to reject requests for other hosts, `TRUSTED_PROXIES=*` when the container is reachable only through the reverse proxy (so redirects and cookies follow its `X-Forwarded-Proto: https`), and `APP_KEY` (`base64:` + 32 random bytes) to stop deriving the encryption key from `SESSION_SECRET`.
 
+`POSTHOG_PROJECT_TOKEN` turns on usage events and error tracking in PostHog; without it nothing is sent. `POSTHOG_HOST` defaults to `https://us.i.posthog.com`. See `docs/adr/0016-posthog.md` for what leaves the server.
+
 `ADMIN_EMAIL` names the one account that can open `/admin`, where you approve, reject, suspend, and restore accounts. Registering that email does not make anyone admin: like any account, it waits for approval. Create it from the server, or recover it if it is locked out. The command sets its password, makes it active, and signs out its sessions:
 
 ```bash

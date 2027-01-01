@@ -35,7 +35,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		RegistrationDisabled: env.Bool("REGISTRATION_DISABLED", false),
 		Classifier:           classifier,
 		YNAB:                 ynab.NewClient(env.String("YNAB_PAT", "")),
-		PostHog:              newPostHog(env),
+		PostHog:              openPostHog(env),
 	}
 }
 

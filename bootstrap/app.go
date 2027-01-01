@@ -54,7 +54,8 @@ func Options() laravel.Options {
 		Ticks: []laravel.Tick{
 			{Name: "erase-expired-budgets", Every: time.Hour, Immediately: true, Run: ledger.EraseExpiredBudgets},
 		},
-		Services: laravel.BuildServices(services.New),
+		LogHandler: services.CaptureLoggedErrors,
+		Services:   laravel.BuildServices(services.New),
 	}
 }
 

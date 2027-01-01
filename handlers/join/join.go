@@ -83,21 +83,21 @@ func register(r *web.Request, token, email, password string) *web.Response {
 	if services.From(r).RegistrationDisabled {
 		return web.Invalid("password", "signups are closed")
 	}
-	var registeredID int64
+	var user *auth.User
+	var budget *ledger.Budget
 	err := db.Transaction(r, func(ctx context.Context) error {
-		user, err := auth.Register(ctx, email, password)
-		if err != nil {
+		var err error
+		if user, err = auth.Register(ctx, email, password); err != nil {
 			return err
 		}
-		registeredID = user.ID
-		_, err = ledger.AcceptInvitation(ctx, user.ID, token)
+		budget, err = ledger.AcceptInvitation(ctx, user.ID, token)
 		return err
 	})
 	if err != nil {
 		return web.Invalid("password", err.Error())
 	}
-	services.CaptureAs(r, registeredID, "user_registered", map[string]any{"status": "active", "source": "invitation"})
-	services.CaptureAs(r, registeredID, "invitation_accepted", map[string]any{})
+	services.CaptureAs(r, user.ID, "user_registered", map[string]any{"status": user.Status, "source": "invitation"})
+	services.CaptureAs(r, user.ID, "invitation_accepted", map[string]any{"budget_id": budget.ID})
 	inertia.Flash(r, "registered", true)
 	return web.Redirect("/join/" + token)
 }

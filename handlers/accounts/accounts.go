@@ -60,7 +60,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return pages.Invalid("name", err)
 	}
-	services.Capture(r, "account_created", map[string]any{"account_id": account.ID, "account_type": account.Type, "currency": account.Currency})
+	services.Capture(r, "account_created", map[string]any{"account_id": account.ID, "account_type": account.Type, "currency": account.Currency, "source": "web"})
 	pages.Toast(r, "Added %s", form.Name)
 	return web.Back()
 }
