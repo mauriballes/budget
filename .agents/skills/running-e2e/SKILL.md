@@ -15,7 +15,7 @@ npx playwright test e2e/isolation.spec.ts     # one spec (assets must already be
 go build -o /tmp/budget . && E2E_BINARY=/tmp/budget npx playwright test    # prebuilt binary, as CI does
 ```
 
-In an orb (about 2 GB of RAM), stop the dev services first (`amp orb service stop vite`, `amp orb service stop api`) and build with `GOMAXPROCS=2 go build -p 1`. A running Vite dev server writes `public/hot`, which makes pages load assets from it instead of `public/build`.
+In an orb, stop the Vite dev service first (`amp orb service stop vite`). A running Vite dev server writes `public/hot`, which makes pages load assets from it instead of `public/build`.
 
 `playwright.config.ts` starts two servers:
 - `e2e/jev-stub.mjs` on :8191. It picks the first category (by label) whose name appears in the note, else answers no choice, so the draft gets no suggestion. Same request and response shape as `internal/jev`.
@@ -42,6 +42,6 @@ One spec per user goal in `e2e/`. Use `e2e/helpers.ts`:
 Rules:
 - Drive the step under test through the UI. Seed everything else through the API.
 - Find elements by role and label (`getByRole`, `getByLabel`). If one has no accessible name, fix the component.
-- Assert exact money worked out by hand in a comment (`30.00 available - 50.00 = -20.00`), not just that something rendered.
+- Assert exact money worked out by hand (30.00 available - 50.00 spent = `-20.00`), not just that something rendered. Keep the working out of the spec file; code comments fail the lint.
 - No `waitForTimeout`. Use web-first assertions (`await expect(...)`).
 - Before trusting a new journey, break the code it covers once and watch it fail.

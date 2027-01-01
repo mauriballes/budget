@@ -14,7 +14,7 @@ Copy `POST /v1/cover` as the worked example. It touches every layer:
 | Route | `routes/web.go` | Inside the `/v1` group: `route.Post("/...", api.Handler)` under `middleware.APIUser{TokenPermission: authstore.PermissionFull}` for the ledger, or under `middleware.SessionOnly{}` when no agent token may call it (tokens, password, and `middleware.Admin{}` routes). Agent-only doors go in `routes/agents.go` behind `middleware.AgentToken{}`. |
 | Test | `tests/feature/api_test.go` (`TestCoverEndpoint`) | Success with exact numbers, every rejection, and another user's ids. |
 
-Put each handler in the file for its resource (accounts, categories, drafts, sessions, tokens). Make a new file only for a new resource. If a page needs the same write, add a web route and an Inertia handler too (see the `adding-a-page` skill); the browser UI does not call `/v1`.
+Put each handler in the file for its resource (accounts, categories, drafts, sessions, tokens). Make a new file only for a new resource. If a page needs the same write, add a web route and an Inertia handler too (see the `adding-a-page` skill); the browser UI does not call `/v1`, except for payee suggestions in `resources/js/lib/suggest.ts`.
 
 ## Rules that a test must prove
 

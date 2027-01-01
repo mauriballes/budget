@@ -22,4 +22,4 @@ Read `resources/js/AGENTS.md` first. Use `/inbox/{id}` as the worked example:
 6. **Test the server side.** Extend `tests/feature/pages_test.go`: guests redirect to `/login`, another user's id is a 404, admin pages are 403 for members, and a rejected write returns its field error.
 7. **Look at it.** With `amp orb services ensure` running, open the page at desktop width and at 390px wide, and check empty, filled and error states against the `unslopping-ui` skill.
 8. **E2E.** Add or extend a journey in `e2e/` for what the page lets a user do (see the `running-e2e` skill). Tag with `@phone` if it belongs in the daily phone loop.
-9. **Finish.** `go vet ./... && go test ./...`, `npm run check` (0 errors, 0 warnings), `git add` new files, then `npm run lint:comments` and `npm run build`. Built assets are not committed.
+9. **Finish.** `go vet ./... && go test ./...`, `npm run check` (0 errors, 0 warnings), `npm run lint:comments`, and `npm run build`. Built assets are not committed.
