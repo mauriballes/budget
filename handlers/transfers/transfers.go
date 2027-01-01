@@ -5,6 +5,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 type NewTransfer struct {
@@ -24,6 +25,7 @@ func Store(r *web.Request) *web.Response {
 	if err := ledger.Transfer(r, bid, form.FromAccountID, form.ToAccountID, form.Amount, form.Date, form.Memo); err != nil {
 		return pages.Invalid("to_account_id", err)
 	}
+	services.Capture(r, "transfer_created", map[string]any{"from_account_id": form.FromAccountID, "to_account_id": form.ToAccountID, "source": "web"})
 	from, err := ledger.GetAccount(r, bid, form.FromAccountID)
 	if err != nil {
 		return web.Fail(err)

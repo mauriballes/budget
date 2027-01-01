@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/auth"
+	"app/services"
 )
 
 func CreateToken(r *web.Request) *web.Response {
@@ -26,6 +27,7 @@ func CreateToken(r *web.Request) *web.Response {
 	if err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "access_token_created", map[string]any{"permission": body.Permission, "source": "api"})
 	return JSON(http.StatusCreated, map[string]string{"token": plain, "prefix": prefix, "name": body.Name, "permission": body.Permission})
 }
 

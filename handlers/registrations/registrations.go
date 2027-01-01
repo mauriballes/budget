@@ -24,13 +24,14 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	_, err = auth.Register(r, form.Email, form.Password)
+	u, err := auth.Register(r, form.Email, form.Password)
 	switch {
 	case errors.Is(err, auth.ErrEmailTaken):
 		return web.Invalid("email", "email taken")
 	case err != nil:
 		return web.Invalid("email", err.Error())
 	}
+	services.CaptureAs(r, u.ID, "user_registered", map[string]any{"status": u.Status, "source": "web"})
 	inertia.Flash(r, "registered", true)
 	return web.Back()
 }

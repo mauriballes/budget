@@ -5,6 +5,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 type Assignment struct {
@@ -23,6 +24,7 @@ func Store(r *web.Request) *web.Response {
 	if err := ledger.Assign(r, bid, form.CategoryID, form.Month, form.Amount); err != nil {
 		return pages.Invalid("amount", err)
 	}
+	services.Capture(r, "budget_assigned", map[string]any{"category_id": form.CategoryID, "month": form.Month, "is_cover": form.Message == "cover", "is_withdrawal": form.Amount < 0, "source": "web"})
 	c, err := ledger.GetCategory(r, bid, form.CategoryID)
 	if err != nil {
 		return web.Fail(err)

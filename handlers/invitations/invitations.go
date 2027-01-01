@@ -23,6 +23,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return pages.Invalid("email", err)
 	}
+	services.Capture(r, "invitation_sent", map[string]any{"access": form.Access})
 	inertia.Flash(r, "invitation", map[string]string{"email": form.Email, "link": r.Root() + "/join/" + token})
 	return web.Back()
 }

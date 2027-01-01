@@ -5,6 +5,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 type Cover struct {
@@ -23,6 +24,7 @@ func Store(r *web.Request) *web.Response {
 	if err := ledger.Cover(r, bid, form.FromCategoryID, form.ToCategoryID, form.Month, form.Amount); err != nil {
 		return pages.Invalid("from_category_id", err)
 	}
+	services.Capture(r, "category_covered", map[string]any{"from_category_id": form.FromCategoryID, "to_category_id": form.ToCategoryID, "month": form.Month, "source": "web"})
 	from, err := ledger.GetCategory(r, bid, form.FromCategoryID)
 	if err != nil {
 		return web.Fail(err)

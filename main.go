@@ -9,6 +9,7 @@ import (
 
 	"app/bootstrap"
 	"app/commands"
+	"app/services"
 )
 
 func main() {
@@ -27,5 +28,6 @@ func main() {
 		}
 		os.Args = os.Args[:1]
 	}
+	defer services.ClosePostHog()
 	laravel.Run(bootstrap.Options())
 }

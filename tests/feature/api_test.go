@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -40,17 +41,24 @@ func setupClassifier(t *testing.T, c jev.Classifier) *httptest.Server {
 
 func setupApp(t *testing.T, c jev.Classifier) (*httptest.Server, *laravel.App) {
 	t.Helper()
-	options := bootstrap.Options()
-	options.Env = config.NewEnv(map[string]string{
+	return startApp(t, nil, func(*config.Env, *laravel.App) services.Services {
+		return services.Services{AdminEmail: "admin@example.com", Classifier: c}
+	})
+}
+
+func startApp(t *testing.T, extraEnv map[string]string, build func(*config.Env, *laravel.App) services.Services) (*httptest.Server, *laravel.App) {
+	t.Helper()
+	env := map[string]string{
 		"APP_ENV":       "testing",
 		"APP_KEY":       "base64:Cu95C7t/sCN3hAxsvkUbzRLHKdvZ0FSI/t8W8GpnMFo=",
 		"BCRYPT_ROUNDS": "4",
 		"DATA_DIR":      t.TempDir(),
 		"LOG_LEVEL":     "error",
-	})
-	options.Services = laravel.BuildServices(func(*config.Env, *laravel.App) services.Services {
-		return services.Services{AdminEmail: "admin@example.com", Classifier: c}
-	})
+	}
+	maps.Copy(env, extraEnv)
+	options := bootstrap.Options()
+	options.Env = config.NewEnv(env)
+	options.Services = laravel.BuildServices(build)
 	app, err := laravel.New(options)
 	if err != nil {
 		t.Fatal(err)

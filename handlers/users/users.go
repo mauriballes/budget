@@ -56,6 +56,7 @@ func SetStatus(r *web.Request, status, verb string) *web.Response {
 	if err := auth.SetStatus(r, id, status); err != nil {
 		return pages.Invalid("user", err)
 	}
+	services.Capture(r, "user_status_changed", map[string]any{"changed_user_id": id, "new_status": status, "source": "web"})
 	pages.Toast(r, "%s %s", verb, u.Email)
 	return web.Back()
 }

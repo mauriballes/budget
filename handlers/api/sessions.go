@@ -34,6 +34,7 @@ func Register(r *web.Request) *web.Response {
 	if err != nil {
 		return Fail(err)
 	}
+	services.CaptureAs(r, u.ID, "user_registered", map[string]any{"status": u.Status, "source": "api"})
 	return JSON(http.StatusCreated, userJSON(r, u.ID, u.Email, u.Status))
 }
 
@@ -50,6 +51,7 @@ func Login(r *web.Request) *web.Response {
 	if err := lauth.Login(r, &user, false); err != nil {
 		return Fail(err)
 	}
+	services.CaptureLogin(r, u, "api")
 	return JSON(http.StatusOK, userJSON(r, u.ID, u.Email, u.Status))
 }
 
@@ -117,5 +119,6 @@ func setStatus(r *web.Request, status string) *web.Response {
 	if err := auth.SetStatus(r, pathID(r), status); err != nil {
 		return Fail(err)
 	}
+	services.Capture(r, "user_status_changed", map[string]any{"changed_user_id": pathID(r), "new_status": status, "source": "api"})
 	return JSON(http.StatusOK, map[string]string{"status": status})
 }
