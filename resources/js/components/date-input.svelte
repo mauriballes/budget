@@ -31,7 +31,15 @@
 		align="start"
 		collisionPadding={8}
 	>
-		<Calendar type="single" value={selected} onValueChange={pick} preventDeselect calendarLabel="Date picker" initialFocus />
+		<Calendar
+			type="single"
+			value={selected}
+			onValueChange={pick}
+			preventDeselect
+			calendarLabel="Date picker"
+			initialFocus
+			class="[&_[data-selected]:hover]:text-primary-foreground!"
+		/>
 		{#if emptyLabel && value}
 			<Button type="button" variant="ghost" size="sm" class="mx-3 mb-3" onclick={() => ((value = ''), (open = false))}>{emptyLabel}</Button>
 		{/if}

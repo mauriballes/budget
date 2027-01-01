@@ -61,7 +61,7 @@
 						<div class="text-muted-foreground text-xs sm:hidden">{categoryLabel(t)}</div>
 					</Table.Cell>
 					<Table.Cell class="hidden sm:table-cell">{categoryLabel(t)}</Table.Cell>
-					<Table.Cell class={cn('text-right tabular-nums', t.amount < 0 ? '' : 'text-income')}>
+					<Table.Cell class={cn('text-right tabular-nums', t.kind === 'transfer' ? 'text-info' : t.amount >= 0 && 'text-income')}>
 						{formatMoney(t.amount, t.currency)}
 					</Table.Cell>
 				</Table.Row>

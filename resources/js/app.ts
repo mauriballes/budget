@@ -16,5 +16,5 @@ router.on('before', (event) => {
 
 void createInertiaApp({
 	layout: (name, page) => (name === 'Login' || name === 'Join' || !(page.props as { auth?: { user?: unknown } }).auth?.user ? undefined : AppLayout),
-	progress: { color: '#171717' }
+	progress: { color: 'var(--emerald)' }
 });

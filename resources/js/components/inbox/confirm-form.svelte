@@ -81,7 +81,7 @@
 		<div class="grid gap-2">
 			<Label for="confirm-category">
 				Category
-				{#if suggested}<span class="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs font-normal">Suggested</span>{/if}
+				{#if suggested}<span class="bg-muted text-muted-foreground -my-1 rounded px-1.5 py-0.5 text-xs font-normal">Suggested</span>{/if}
 			</Label>
 			<CategoryPicker
 				id="confirm-category"

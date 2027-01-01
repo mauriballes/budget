@@ -12,16 +12,16 @@
 	--slate: #0f172a;
 	--soft-gray: #f8fafc;
 	--income: #047857;
-	--warning: #d97706;
+	--warning: #b45309;
 	--info: #2563eb;
-	--neutral: #64748b;
+	--neutral: #56657a;
 	--background: var(--soft-gray);
 	--foreground: var(--slate);
 	--card: #ffffff;
 	--card-foreground: var(--slate);
 	--popover: #ffffff;
 	--popover-foreground: var(--slate);
-	--primary: var(--emerald);
+	--primary: #065f46;
 	--primary-foreground: #ffffff;
 	--secondary: var(--mint);
 	--secondary-foreground: var(--forest);
@@ -29,7 +29,7 @@
 	--muted-foreground: var(--neutral);
 	--accent: var(--mint);
 	--accent-foreground: var(--forest);
-	--destructive: #dc2626;
+	--destructive: #b91c1c;
 	--border: #e2e8f0;
 	--input: #e2e8f0;
 	--ring: var(--emerald);
@@ -41,7 +41,7 @@
 	--radius: 0.625rem;
 	--sidebar: #ffffff;
 	--sidebar-foreground: var(--slate);
-	--sidebar-primary: var(--emerald);
+	--sidebar-primary: var(--primary);
 	--sidebar-primary-foreground: #ffffff;
 	--sidebar-accent: var(--mint);
 	--sidebar-accent-foreground: var(--forest);
@@ -143,5 +143,12 @@
 	}
 	html {
 		@apply font-sans;
+	}
+	[data-sonner-toast] {
+		@apply font-sans;
+	}
+	[data-sonner-theme='light'] [data-sonner-toast] {
+		--success-text: var(--income);
+		--error-text: var(--destructive);
 	}
 }
