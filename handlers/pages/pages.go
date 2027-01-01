@@ -33,7 +33,7 @@ func Share(r *web.Request) (inertia.Props, error) {
 		"budgets": inertia.Lazy(func(ctx context.Context) ([]ledger.Budget, error) {
 			return ledger.ListBudgets(ctx, user.ID)
 		}),
-		"auth.user": map[string]any{"id": user.ID, "email": user.Email, "is_admin": user.IsAdmin, "labs": map[string]bool{"year_plan": user.LabsYearPlan}},
+		"auth.user": map[string]any{"id": user.ID, "email": user.Email, "is_admin": user.IsAdmin, "labs": map[string]bool{"year_plan": user.LabsYearPlan, "rebalance": user.LabsRebalance}},
 		"month":     month,
 		"accounts": inertia.Lazy(func(ctx context.Context) ([]ledger.Account, error) {
 			return OrEmpty(ledger.ListAccounts(ctx, budget.ID))

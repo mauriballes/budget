@@ -154,6 +154,11 @@ func SetLabsYearPlan(ctx context.Context, userID int64, on bool) error {
 	return err
 }
 
+func SetLabsRebalance(ctx context.Context, userID int64, on bool) error {
+	_, err := db.From(ctx).ExecContext(ctx, `UPDATE users SET labs_rebalance = ? WHERE id = ?`, on, userID)
+	return err
+}
+
 func SetPassword(ctx context.Context, userID int64, password string) error {
 	if len(password) < 8 {
 		return fmt.Errorf("password must be at least 8 characters")

@@ -50,11 +50,11 @@ func TestAViewerReadsEverythingAndWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	year, _ = ledger.GetYearPlan(ctx, home, "BOB")
-	bob.LabsYearPlan = true
+	bob.LabsYearPlan, bob.LabsRebalance = true, true
 	share(t, ctx, alice, bob, home, ledger.AccessView)
 
 	viewer := client.ActingAs(bob).WithSession(map[string]any{"budget_id": home})
-	for _, path := range []string{"/", "/inbox", fmt.Sprintf("/inbox/%d", draft.ID), "/accounts", fmt.Sprintf("/accounts/%d", wallet.ID), "/settings", "/year-plan"} {
+	for _, path := range []string{"/", "/inbox", fmt.Sprintf("/inbox/%d", draft.ID), "/accounts", fmt.Sprintf("/accounts/%d", wallet.ID), "/settings", "/year-plan", "/rebalance"} {
 		viewer.Get(path).AssertOK().AssertProp("budget.id", home).AssertProp("budget.access", "view")
 	}
 	viewer.Get("/settings").AssertPropMissing("members").AssertPropMissing("invitations")
@@ -82,7 +82,7 @@ func TestAViewerReadsEverythingAndWritesNothing(t *testing.T) {
 		"POST /accounts", fmt.Sprintf("PATCH /accounts/%d", wallet.ID), fmt.Sprintf("POST /accounts/%d/reconcile", wallet.ID),
 		"POST /transactions", fmt.Sprintf("PATCH /transactions/%d", spend.ID), fmt.Sprintf("DELETE /transactions/%d", spend.ID), "POST /transfers",
 		"POST /category-groups", fmt.Sprintf("PATCH /category-groups/%d", group.ID), "POST /categories", fmt.Sprintf("PATCH /categories/%d", food.ID),
-		"POST /tokens",
+		"POST /tokens", "POST /rebalance",
 		"POST /year-plans", fmt.Sprintf("PATCH /year-plans/%d", year.ID), fmt.Sprintf("DELETE /year-plans/%d", year.ID),
 		fmt.Sprintf("PUT /year-plans/%d/income", year.ID), fmt.Sprintf("POST /year-plans/%d/items", year.ID),
 		fmt.Sprintf("PATCH /year-plan-items/%d", year.Items[0].ID), fmt.Sprintf("DELETE /year-plan-items/%d", year.Items[0].ID),

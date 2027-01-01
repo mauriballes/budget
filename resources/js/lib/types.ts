@@ -4,11 +4,13 @@ export const CURRENCIES: Currency[] = ['BOB', 'USD'];
 export type AccountType = 'checking' | 'savings' | 'cash';
 export const ACCOUNT_TYPES: AccountType[] = ['checking', 'savings', 'cash'];
 
+export type Lab = 'year_plan' | 'rebalance';
+
 export type User = {
 	id: number;
 	email: string;
 	is_admin: boolean;
-	labs: { year_plan: boolean };
+	labs: Record<Lab, boolean>;
 };
 
 export type Budget = { id: number; name: string; access: 'owner' | 'edit' | 'view'; owner_email: string };

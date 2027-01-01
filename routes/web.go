@@ -26,6 +26,7 @@ import (
 	"app/handlers/members"
 	"app/handlers/passwords"
 	"app/handlers/plan"
+	"app/handlers/rebalances"
 	"app/handlers/reconciliations"
 	"app/handlers/registrations"
 	"app/handlers/rejections"
@@ -162,6 +163,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/year-plans/{id}/items", yearplanitems.Store)
 			route.Patch("/year-plan-items/{id}", yearplanitems.Update)
 			route.Delete("/year-plan-items/{id}", yearplanitems.Destroy)
+		})
+
+		route.Middleware(middleware.RebalanceLab{}, middleware.WriteToShownBudget{}, middleware.EditBudget{}).Group(func(route *routing.Router) {
+			route.Get("/rebalance", rebalances.Show)
+			route.Post("/rebalance", rebalances.Store)
 		})
 
 		route.Middleware(users.AdminOnly{}).Group(func(route *routing.Router) {

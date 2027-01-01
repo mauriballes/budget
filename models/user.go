@@ -15,6 +15,7 @@ type User struct {
 	IsAdmin       bool    `json:"is_admin"`
 	CreatedAt     string  `json:"-"`
 	LabsYearPlan  bool    `json:"-"`
+	LabsRebalance bool    `json:"-"`
 }
 
 func CurrentUser(ctx context.Context) *User {

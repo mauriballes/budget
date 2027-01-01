@@ -19,12 +19,14 @@
 		id,
 		places,
 		currency,
-		redBelow
-	}: { value: string; id: string; places: MoneyPlace[]; currency: string; redBelow: number } = $props();
+		redBelow,
+		placeholder
+	}: { value: string; id: string; places: MoneyPlace[]; currency?: string; redBelow: number; placeholder?: string } = $props();
 </script>
 
 <CategoryPicker
 	{id}
+	{placeholder}
 	bind:value
 	items={places.map((p) => ({
 		value: p.key,

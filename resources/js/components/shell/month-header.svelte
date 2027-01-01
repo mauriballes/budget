@@ -13,6 +13,7 @@
 	let { menu }: { menu?: Snippet } = $props();
 
 	const yearPlan = $derived(shared.path === '/year-plan');
+	const ownTotals = $derived(yearPlan || shared.path === '/rebalance');
 	const move = (delta: number) =>
 		router.get(shared.path, { month: shiftMonth(shared.month, delta) }, { preserveState: true, preserveScroll: true });
 </script>
@@ -39,7 +40,7 @@
 	{/if}
 	<div class="ml-auto flex gap-2">
 		{#if !shared.canEdit}<Badge variant="outline" class="self-center">View only</Badge>{/if}
-		{#each yearPlan ? [] : CURRENCIES as cur (cur)}
+		{#each ownTotals ? [] : CURRENCIES as cur (cur)}
 			{@const amount = shared.readyToAssign(cur)}
 			<div
 				role="status"
