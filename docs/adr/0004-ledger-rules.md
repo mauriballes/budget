@@ -42,3 +42,9 @@ The product spec and `AGENTS.md` hold the core rules (minor units, no currency m
 
 - The UI's "after this spend" figure is a preview. The server recomputes on confirm.
 - Confirm is all or nothing: posting the spend, marking the draft posted, and the optional cover run in one database transaction, and the date must be `YYYY-MM-DD`. A cover that fails leaves the draft in the inbox and posts nothing.
+
+## Amounts in notes
+
+- The number next to a currency (`bs`, `bob`, `usd`, `usdt`, `$`, `$us`) is the amount; without one, the note's only number is (2027-01-01). When more than one number fits, the draft has no amount and says why, because a prefilled wrong amount is easy to confirm on a phone.
+- A separator followed by three digits groups thousands, since money has at most two decimals: `2,500` and `2.500` are both 2500.00.
+- A currency must be a word of its own, so "subscriptions" does not mean `bs`.

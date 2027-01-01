@@ -2,6 +2,8 @@ package money
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -27,49 +29,31 @@ func (c Currency) Valid() bool {
 	return c == BOB || c == USD
 }
 
+var (
+	plainAmount       = regexp.MustCompile(`^(\d+)(?:[.,](\d{1,2}))?$`)
+	commaGroupsAmount = regexp.MustCompile(`^([1-9]\d{0,2}(?:,\d{3})+)(?:\.(\d{1,2}))?$`)
+	dotGroupsAmount   = regexp.MustCompile(`^([1-9]\d{0,2}(?:\.\d{3})+)(?:,(\d{1,2}))?$`)
+)
+
 func ParseDecimal(s string) (int64, error) {
-	s = strings.TrimSpace(s)
-	s = strings.ReplaceAll(s, ",", ".")
-	if s == "" {
-		return 0, fmt.Errorf("empty amount")
-	}
-	neg := false
-	if strings.HasPrefix(s, "-") {
-		neg = true
-		s = s[1:]
-	}
-	parts := strings.Split(s, ".")
-	if len(parts) > 2 {
-		return 0, fmt.Errorf("invalid amount %q", s)
-	}
-	var major int64
-	for _, ch := range parts[0] {
-		if ch < '0' || ch > '9' {
-			return 0, fmt.Errorf("invalid amount %q", s)
+	unsigned, negative := strings.CutPrefix(strings.TrimSpace(s), "-")
+	for _, format := range []*regexp.Regexp{plainAmount, commaGroupsAmount, dotGroupsAmount} {
+		parts := format.FindStringSubmatch(unsigned)
+		if parts == nil {
+			continue
 		}
-		major = major*10 + int64(ch-'0')
-	}
-	var minor int64
-	if len(parts) == 2 {
-		frac := parts[1]
-		if len(frac) > 2 {
-			return 0, fmt.Errorf("invalid amount %q", s)
+		major := strings.NewReplacer(",", "", ".", "").Replace(parts[1])
+		minor := (parts[2] + "00")[:2]
+		n, err := strconv.ParseInt(major+minor, 10, 64)
+		if err != nil {
+			break
 		}
-		for len(frac) < 2 {
-			frac += "0"
+		if negative {
+			n = -n
 		}
-		for _, ch := range frac {
-			if ch < '0' || ch > '9' {
-				return 0, fmt.Errorf("invalid amount %q", s)
-			}
-			minor = minor*10 + int64(ch-'0')
-		}
+		return n, nil
 	}
-	n := major*100 + minor
-	if neg {
-		n = -n
-	}
-	return n, nil
+	return 0, fmt.Errorf("invalid amount %q", s)
 }
 
 func Format(minor int64) string {
