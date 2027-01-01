@@ -17,7 +17,7 @@ export type Budget = { id: number; name: string; access: 'owner' | 'edit' | 'vie
 
 export type DeletedBudget = { id: number; name: string; restorable_until: string };
 
-export type Member = { user_id: number; email: string; access: 'edit' | 'view' };
+export type Member = { user_id: number; email: string; access: 'edit' | 'view'; status: 'active' | 'pending' | 'rejected' };
 
 export type Invitation = {
 	id: number;

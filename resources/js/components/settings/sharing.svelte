@@ -17,6 +17,7 @@
 		{ value: 'edit', label: 'Can edit' }
 	];
 	const label = (access: string) => ACCESS.find((a) => a.value === access)?.label;
+	const STATUS = { active: '', pending: ', waiting for admin approval', rejected: ', account rejected' };
 	const form = useForm({ email: '', access: 'view' });
 	const created = $derived((page.flash as { invitation?: { email: string; link: string } }).invitation);
 
@@ -65,7 +66,7 @@
 			<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
 				<span class="min-w-0 break-words">
 					<span class="font-medium">{m.email}</span>
-					<span class="text-muted-foreground ml-1">{label(m.access)}</span>
+					<span class="text-muted-foreground ml-1">{label(m.access)}{STATUS[m.status]}</span>
 				</span>
 				<span class="flex gap-1">
 					<Button variant="ghost" size="sm" aria-label="{m.access === 'edit' ? 'Make view only' : 'Allow editing'}: {m.email}" onclick={() => toggle(m)}>

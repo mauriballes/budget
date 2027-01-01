@@ -9,8 +9,13 @@
 	import { shared } from '#lib/shared.svelte.js';
 	import type { Invitation } from '#lib/types.js';
 
-	let { invitation }: { invitation: Invitation | null } = $props();
+	let {
+		invitation,
+		hasAccount = false,
+		canRegister = false
+	}: { invitation: Invitation | null; hasAccount?: boolean; canRegister?: boolean } = $props();
 	const form = useForm({ password: '' });
+	const registered = $derived(page.flash.registered === true);
 	const wrongUser = $derived(!!shared.user && shared.user.email.toLowerCase() !== invitation?.email.toLowerCase());
 
 	function join(e: SubmitEvent) {
@@ -27,7 +32,13 @@
 			<Card.Title><BrandLogo class="text-3xl" /></Card.Title>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-4">
-			{#if !invitation}
+			{#if registered}
+				<div role="status" class="grid gap-1">
+					<h1 class="font-semibold">Account created</h1>
+					<p class="text-muted-foreground text-sm">You can open the budget after an admin approves you.</p>
+				</div>
+				<Button variant="outline" href="/login">Go to sign in</Button>
+			{:else if !invitation}
 				<h1 class="font-semibold">This invitation is no longer valid</h1>
 				<p class="text-muted-foreground text-sm">It was used, cancelled, or expired. Ask the budget's owner for a new link.</p>
 				<Button variant="outline" href="/">Open Budget</Button>
@@ -43,6 +54,8 @@
 						You are signed in as {shared.user?.email}. Sign out, then open this link again.
 					</p>
 					<Button variant="outline" onclick={() => router.post('/logout')}>Sign out</Button>
+				{:else if !shared.user && !hasAccount && !canRegister}
+					<p class="text-sm">Signups are closed, so you can't create an account right now. Ask the budget's owner for help.</p>
 				{:else}
 					<form class="flex flex-col gap-4" onsubmit={join}>
 						{#if !shared.user}
@@ -51,11 +64,11 @@
 								<Input id="email" type="email" autocomplete="username" value={invitation.email} readonly />
 							</div>
 							<div class="grid gap-2">
-								<Label for="password">Your password</Label>
+								<Label for="password">{hasAccount ? 'Your password' : 'Choose a password'}</Label>
 								<Input
 									id="password"
 									type="password"
-									autocomplete="current-password"
+									autocomplete={hasAccount ? 'current-password' : 'new-password'}
 									minlength={8}
 									bind:value={form.password}
 									required
@@ -64,7 +77,7 @@
 						{/if}
 						<FormError errors={form.errors} />
 						<Button type="submit" disabled={form.processing}>
-							{shared.user ? 'Join budget' : 'Sign in and join'}
+							{shared.user ? 'Join budget' : hasAccount ? 'Sign in and join' : 'Create account and ask for approval'}
 						</Button>
 					</form>
 				{/if}

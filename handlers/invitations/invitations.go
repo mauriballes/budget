@@ -6,6 +6,7 @@ import (
 
 	"app/handlers/pages"
 	"app/internal/ledger"
+	"app/services"
 )
 
 type NewInvitation struct {
@@ -18,7 +19,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	token, err := ledger.Invite(r, pages.UserID(r), pages.BudgetID(r), form.Email, form.Access)
+	token, err := ledger.Invite(r, pages.UserID(r), pages.BudgetID(r), form.Email, form.Access, !services.From(r).RegistrationDisabled)
 	if err != nil {
 		return pages.Invalid("email", err)
 	}

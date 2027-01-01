@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choose, seed, signInNewUser, uniqueEmail } from './helpers';
+import { ADMIN, choose, seed, signInNewUser, uniqueEmail } from './helpers';
 
 test('invite someone to view, then let them edit, then remove them @phone', async ({ page, browser }) => {
 	await signInNewUser(page, 'owner');
@@ -7,13 +7,9 @@ test('invite someone to view, then let them edit, then remove them @phone', asyn
 	const context = await browser.newContext({ viewport: page.viewportSize() });
 	const guest = await context.newPage();
 	const { email: guestEmail } = await signInNewUser(guest, 'guest');
-	const stranger = uniqueEmail('stranger');
 	const people = page.getByRole('list', { name: 'People with access' });
 
 	await page.goto('/settings');
-	await page.getByLabel('Email').fill(stranger);
-	await page.getByRole('button', { name: 'Create link' }).click();
-	await expect(page.getByRole('alert')).toContainText(`No approved account uses ${stranger}`);
 	await page.getByLabel('Email').fill(guestEmail);
 	await choose(page, 'Access', 'Can view');
 	await page.getByRole('button', { name: 'Create link' }).click();
@@ -85,4 +81,51 @@ test('someone with an account signs in from the link, sees both budgets, and can
 	await expect(guest.getByText('You left My budget')).toBeVisible();
 	await expect(guest.getByText('View only')).toHaveCount(0);
 	await context.close();
+});
+
+test('someone new creates an account from the link and opens the budget once approved @phone', async ({ page, browser }) => {
+	await signInNewUser(page, 'host');
+	await seed(page, { accounts: [], categories: [{ name: 'Rent', currency: 'BOB' }] });
+	const email = uniqueEmail('newcomer');
+	const people = page.getByRole('list', { name: 'People with access' });
+
+	await page.goto('/settings');
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Create link' }).click();
+	const link = (await page.getByLabel('Invitation link').textContent())!;
+
+	const context = await browser.newContext({ viewport: page.viewportSize() });
+	const guest = await context.newPage();
+	await guest.goto(link);
+	await guest.getByLabel('Choose a password').fill('password-123');
+	await guest.getByRole('button', { name: 'Create account and ask for approval' }).click();
+	await expect(guest.getByRole('heading', { name: 'Account created' })).toBeVisible();
+
+	await page.reload();
+	await expect(people).toContainText(`${email} Can view, waiting for admin approval`);
+
+	const adminContext = await browser.newContext({ viewport: page.viewportSize() });
+	const admin = await adminContext.newPage();
+	await signInNewUser(admin, 'warmup');
+	await adminContext.clearCookies();
+	await admin.goto('/login');
+	await admin.getByLabel('Email').fill(ADMIN.email);
+	await admin.getByLabel('Password').fill(ADMIN.password);
+	await admin.getByRole('button', { name: 'Sign in' }).click();
+	await expect(admin).toHaveURL('/');
+	await admin.goto('/admin');
+	await admin.getByRole('row', { name: email }).getByRole('button', { name: 'Approve' }).click();
+	await expect(admin.getByText(`Approved ${email}`)).toBeVisible();
+
+	await guest.getByRole('link', { name: 'Go to sign in' }).click();
+	await guest.getByLabel('Email').fill(email);
+	await guest.getByLabel('Password').fill('password-123');
+	await guest.getByRole('button', { name: 'Sign in' }).click();
+	await expect(guest.getByText('View only')).toBeVisible();
+	await expect(guest.getByRole('row', { name: 'Rent', exact: true })).toBeVisible();
+	await page.reload();
+	await expect(people).toContainText('Can view');
+	await expect(people).not.toContainText('waiting for admin approval');
+	await context.close();
+	await adminContext.close();
 });

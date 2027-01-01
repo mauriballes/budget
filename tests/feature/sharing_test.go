@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 
 	"app/internal/auth"
 	"app/internal/ledger"
@@ -19,7 +21,7 @@ import (
 
 func share(t *testing.T, ctx context.Context, owner, guest *models.User, budgetID int64, access string) {
 	t.Helper()
-	token, err := ledger.Invite(ctx, owner.ID, budgetID, guest.Email, access)
+	token, err := ledger.Invite(ctx, owner.ID, budgetID, guest.Email, access, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,11 +146,11 @@ func TestOnlyTheOwnerManagesSharing(t *testing.T) {
 	editor.Patch(fmt.Sprintf("/members/%d", carol.ID), url.Values{"access": {"edit"}}).AssertInvalidMessage("access", "only the owner can manage sharing")
 	editor.Delete(fmt.Sprintf("/members/%d", carol.ID)).AssertInvalidMessage("member", "only the owner can manage sharing")
 	editor.Patch(fmt.Sprintf("/budgets/%d", home), url.Values{"name": {"Bob's"}}).AssertInvalidMessage("name", "not found")
-	if _, err := ledger.Invite(ctx, eve.ID, home, "x@example.com", "edit"); !errors.Is(err, ledger.ErrNotFound) {
+	if _, err := ledger.Invite(ctx, eve.ID, home, "x@example.com", "edit", false); !errors.Is(err, ledger.ErrNotFound) {
 		t.Fatalf("an outsider invited someone: %v", err)
 	}
-	for email, want := range map[string]string{"ALICE@example.com": "already own", "Bob@example.com": "already has access", "nope": "valid email"} {
-		if _, err := ledger.Invite(ctx, alice.ID, home, email, "view"); err == nil || !strings.Contains(err.Error(), want) {
+	for email, want := range map[string]string{"ALICE@example.com": "already own", "Bob@example.com": "already shared with", "nope": "valid email"} {
+		if _, err := ledger.Invite(ctx, alice.ID, home, email, "view", false); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("invite %s: %v, want %q", email, err, want)
 		}
 	}
@@ -169,7 +171,7 @@ func TestOnlyTheOwnerManagesSharing(t *testing.T) {
 }
 
 func TestInvitationsWorkOnceForAnExistingAccount(t *testing.T) {
-	client := tests.New(t)
+	client := tests.New(t, laraveltest.Env(map[string]string{"REGISTRATION_DISABLED": "true"}))
 	ctx := client.Context()
 	alice, bob, eve := member(t, ctx, "alice@example.com"), member(t, ctx, "bob@example.com"), member(t, ctx, "eve@example.com")
 	home := budgetOf(t, ctx, alice)
@@ -179,9 +181,12 @@ func TestInvitationsWorkOnceForAnExistingAccount(t *testing.T) {
 	}
 	rejected := member(t, ctx, "rejected@example.com")
 	auth.SetStatus(ctx, rejected.ID, "rejected")
-	for _, email := range []string{"new@example.com", "pending@example.com", "rejected@example.com"} {
-		owner.Post("/invitations", url.Values{"email": {email}, "access": {"view"}}).
-			AssertInvalidMessage("email", "no approved account uses "+email)
+	for email, want := range map[string]string{
+		"new@example.com":      "no account uses new@example.com, and signups are closed. An administrator has to open them before you can invite this person.",
+		"pending@example.com":  "the account pending@example.com is waiting for admin approval. Invite them again once they are approved.",
+		"rejected@example.com": "no approved account uses rejected@example.com",
+	} {
+		owner.Post("/invitations", url.Values{"email": {email}, "access": {"view"}}).AssertInvalidMessage("email", want)
 	}
 	if invitations, _ := ledger.ListInvitations(ctx, home); len(invitations) != 0 {
 		t.Fatalf("refused invitations were saved: %+v", invitations)
@@ -189,7 +194,7 @@ func TestInvitationsWorkOnceForAnExistingAccount(t *testing.T) {
 
 	invite := func(email string) string {
 		t.Helper()
-		token, err := ledger.Invite(ctx, alice.ID, home, email, "view")
+		token, err := ledger.Invite(ctx, alice.ID, home, email, "view", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -206,7 +211,8 @@ func TestInvitationsWorkOnceForAnExistingAccount(t *testing.T) {
 	if _, err := db.From(ctx).ExecContext(ctx, `UPDATE budget_invitations SET email = 'new@example.com'`); err != nil {
 		t.Fatal(err)
 	}
-	refused(orphan, "Wrong email or password.")
+	client.Get(orphan).AssertOK().AssertProp("hasAccount", false).AssertProp("canRegister", false)
+	refused(orphan, "signups are closed")
 	if _, err := auth.ByEmail(ctx, "new@example.com"); !errors.Is(err, auth.ErrNotFound) {
 		t.Fatalf("an invitation created an account: %v", err)
 	}
@@ -236,4 +242,59 @@ func TestInvitationsWorkOnceForAnExistingAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused(expired, gone)
+}
+
+func TestAnInvitedNewcomerWaitsForApprovalAndThenOpensTheSharedBudget(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"ADMIN_EMAIL": "boss@example.com"}))
+	ctx := client.Context()
+	alice := member(t, ctx, "alice@example.com")
+	home := budgetOf(t, ctx, alice)
+	owner := client.ActingAs(alice).From("/settings")
+	password := url.Values{"password": {"password1"}}
+	login := func(email string) url.Values {
+		return url.Values{"email": {email}, "password": {"password1"}}
+	}
+	invite := func(email string) string {
+		t.Helper()
+		owner.Post("/invitations", url.Values{"email": {email}, "access": {"edit"}}).AssertRedirect("/settings")
+		token, err := ledger.Invite(ctx, alice.ID, home, email, "edit", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "/join/" + token
+	}
+	join := func(email string) *auth.User {
+		t.Helper()
+		link := invite(email)
+		client.Get(link).AssertOK().AssertProp("hasAccount", false).AssertProp("canRegister", true)
+		client.From(link).Post(link, url.Values{"password": {"short"}}).AssertInvalid("password")
+		client.From(link).Post(link, password).AssertRedirect(link)
+		client.From(link).Post(link, password).AssertInvalidMessage("password", "this invitation is no longer valid")
+		user, err := auth.ByEmail(ctx, email)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if user.Status != "pending" || user.IsAdmin {
+			t.Fatalf("%s joined as %s, admin %v", email, user.Status, user.IsAdmin)
+		}
+		client.From("/login").Post("/login", login(email)).AssertInvalidMessage("email", "An admin has not approved your account yet.")
+		return user
+	}
+
+	maria, boss := join("maria@example.com"), join("boss@example.com")
+	auth.SetStatus(ctx, maria.ID, "active")
+	auth.SetStatus(ctx, boss.ID, "rejected")
+	members, _ := ledger.ListMembers(ctx, home)
+	want := []ledger.Member{
+		{UserID: boss.ID, Email: "boss@example.com", Access: "edit", Status: "rejected"},
+		{UserID: maria.ID, Email: "maria@example.com", Access: "edit", Status: "active"},
+	}
+	if !slices.Equal(members, want) {
+		t.Fatalf("members %+v, want %+v", members, want)
+	}
+
+	guest := client.WithSession(map[string]any{})
+	guest.From("/login").Post("/login", login("boss@example.com")).AssertInvalidMessage("email", "An admin rejected your account.")
+	guest.From("/login").Post("/login", login("maria@example.com")).AssertRedirect("/")
+	guest.Get("/").AssertProp("budget.id", home).AssertProp("budget.access", "edit")
 }

@@ -49,7 +49,7 @@ MCP clients (Puck) use `POST /mcp` with the same bearer token: stateless Streama
 
 ## Sharing a budget
 
-In Settings, the owner enters an email, picks view or edit, and sends the link it creates. The link works once, only for that email, for 7 days. That email must already have an approved account. See `docs/adr/0011-sharing-budgets.md`.
+In Settings, the owner enters an email, picks view or edit, and sends the link it creates. The link works once, only for that email, for 7 days. While signups are open, someone without an account can create one from the link, and an admin approves it before they can sign in. With `REGISTRATION_DISABLED=true`, only approved accounts can be invited. See `docs/adr/0011-sharing-budgets.md`.
 
 ## Danma
 

@@ -142,7 +142,7 @@ func TestASharedBudgetsHistoryStaysOutOfJevsRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	invitation, err := ledger.Invite(ctx, alice, budget.ID, bob.Email, ledger.AccessEdit)
+	invitation, err := ledger.Invite(ctx, alice, budget.ID, bob.Email, ledger.AccessEdit, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -37,7 +37,7 @@ Set an amount and a due day for rent or electricity, and Budget shows what still
 
 ## One for home, one for the shop
 
-Keep a separate budget for each part of your life and switch between them in seconds. Share one with your partner or your team, and choose whether each person can view or edit; they need an account too. If you delete a budget by mistake, you have 30 days to bring it back.
+Keep a separate budget for each part of your life and switch between them in seconds. Share one with your partner or your team, and choose whether each person can view or edit; each person needs their own account. If you delete a budget by mistake, you have 30 days to bring it back.
 
 ![A separate budget for a shop, with stock, rent, wages, and packaging](docs/images/shop.png)
 

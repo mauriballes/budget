@@ -46,8 +46,8 @@
 			<Card.Header>
 				<Card.Title>Sharing</Card.Title>
 				<Card.Description>
-					Create a link and send it yourself. It works once, for 7 days, and only for that email, which must already have
-					an account here.
+					Create a link and send it yourself. It works once, for 7 days, and only for that email. Someone new also needs
+					an admin's approval.
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>{#key shared.budget?.id}<Sharing {members} {invitations} />{/key}</Card.Content>

@@ -26,6 +26,7 @@ type Member struct {
 	UserID int64  `json:"user_id"`
 	Email  string `json:"email"`
 	Access string `json:"access"`
+	Status string `json:"status"`
 }
 
 type Invitation struct {
@@ -61,7 +62,7 @@ func validAccess(access string) error {
 
 func ListMembers(ctx context.Context, budgetID int64) ([]Member, error) {
 	rows, err := db.From(ctx).QueryContext(ctx,
-		`SELECT m.user_id, u.email, m.access FROM budget_members m JOIN users u ON u.id = m.user_id
+		`SELECT m.user_id, u.email, m.access, u.status FROM budget_members m JOIN users u ON u.id = m.user_id
 		 WHERE m.budget_id = ? ORDER BY u.email`, budgetID)
 	if err != nil {
 		return nil, err
@@ -70,7 +71,7 @@ func ListMembers(ctx context.Context, budgetID int64) ([]Member, error) {
 	out := []Member{}
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.UserID, &m.Email, &m.Access); err != nil {
+		if err := rows.Scan(&m.UserID, &m.Email, &m.Access, &m.Status); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -114,7 +115,7 @@ func RemoveMember(ctx context.Context, userID, budgetID, memberID int64) error {
 	})
 }
 
-func Invite(ctx context.Context, userID, budgetID int64, email, access string) (token string, err error) {
+func Invite(ctx context.Context, userID, budgetID int64, email, access string, signupsOpen bool) (token string, err error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if address, err := mail.ParseAddress(email); err != nil || address.Address != email {
 		return "", fmt.Errorf("enter a valid email")
@@ -129,21 +130,28 @@ func Invite(ctx context.Context, userID, budgetID int64, email, access string) (
 	if strings.EqualFold(email, budget.OwnerEmail) {
 		return "", fmt.Errorf("you already own this budget")
 	}
-	var approved bool
-	if err := db.From(ctx).QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE email = ? AND status = 'active')`, email).Scan(&approved); err != nil {
-		return "", err
-	}
-	if !approved {
-		return "", fmt.Errorf("no approved account uses %s", email)
-	}
 	members, err := ListMembers(ctx, budgetID)
 	if err != nil {
 		return "", err
 	}
 	for _, m := range members {
 		if strings.EqualFold(m.Email, email) {
-			return "", fmt.Errorf("%s already has access", m.Email)
+			return "", fmt.Errorf("this budget is already shared with %s", m.Email)
 		}
+	}
+	var status string
+	err = db.From(ctx).QueryRowContext(ctx, `SELECT status FROM users WHERE email = ? COLLATE NOCASE`, email).Scan(&status)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		if !signupsOpen {
+			return "", fmt.Errorf("no account uses %s, and signups are closed. An administrator has to open them before you can invite this person.", email)
+		}
+	case err != nil:
+		return "", err
+	case status == "pending":
+		return "", fmt.Errorf("the account %s is waiting for admin approval. Invite them again once they are approved.", email)
+	case status != "active":
+		return "", fmt.Errorf("no approved account uses %s", email)
 	}
 	token = rand.Text()
 	_, err = db.From(ctx).ExecContext(ctx,

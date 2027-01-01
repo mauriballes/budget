@@ -1,8 +1,10 @@
 package join
 
 import (
+	"context"
 	"errors"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -11,6 +13,7 @@ import (
 	"app/internal/auth"
 	"app/internal/ledger"
 	"app/models"
+	"app/services"
 )
 
 type Credentials struct {
@@ -25,7 +28,15 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Join", inertia.Props{"invitation": invitation})
+	hasAccount, err := accountExists(r, invitation.Email)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Join", inertia.Props{
+		"invitation":  invitation,
+		"hasAccount":  hasAccount,
+		"canRegister": !services.From(r).RegistrationDisabled,
+	})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -45,6 +56,13 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Invalid("password", err.Error())
 	}
+	hasAccount, err := accountExists(r, invitation.Email)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !hasAccount {
+		return register(r, token, invitation.Email, form.Password)
+	}
 	user, err := auth.Authenticate(r, invitation.Email, form.Password)
 	if err != nil {
 		return web.Invalid("password", sessions.Refusal(err))
@@ -57,4 +75,31 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return pages.OpenBudget(r, budget)
+}
+
+func register(r *web.Request, token, email, password string) *web.Response {
+	if services.From(r).RegistrationDisabled {
+		return web.Invalid("password", "signups are closed")
+	}
+	err := db.Transaction(r, func(ctx context.Context) error {
+		user, err := auth.Register(ctx, email, password, "")
+		if err != nil {
+			return err
+		}
+		_, err = ledger.AcceptInvitation(ctx, user.ID, token)
+		return err
+	})
+	if err != nil {
+		return web.Invalid("password", err.Error())
+	}
+	inertia.Flash(r, "registered", true)
+	return web.Redirect("/join/" + token)
+}
+
+func accountExists(ctx context.Context, email string) (bool, error) {
+	_, err := auth.ByEmail(ctx, email)
+	if errors.Is(err, auth.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }

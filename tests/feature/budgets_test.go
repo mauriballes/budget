@@ -180,7 +180,7 @@ func TestOnlyTheOwnerDeletesRestoresAndLosesABudgetAfterThirtyDays(t *testing.T)
 	for _, budget := range []int64{home, shop} {
 		share(t, ctx, alice, bob, budget, ledger.AccessEdit)
 		share(t, ctx, alice, carol, budget, ledger.AccessView)
-		if _, err := ledger.Invite(ctx, alice.ID, budget, eve.Email, ledger.AccessView); err != nil {
+		if _, err := ledger.Invite(ctx, alice.ID, budget, eve.Email, ledger.AccessView, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,7 +218,7 @@ func TestOnlyTheOwnerDeletesRestoresAndLosesABudgetAfterThirtyDays(t *testing.T)
 		t.Fatalf("a refused delete removed rows: %v, had %v", after, shopBefore)
 	}
 
-	invitation, err := ledger.Invite(ctx, alice.ID, shop, eve.Email, ledger.AccessView)
+	invitation, err := ledger.Invite(ctx, alice.ID, shop, eve.Email, ledger.AccessView, false)
 	if err != nil {
 		t.Fatal(err)
 	}
