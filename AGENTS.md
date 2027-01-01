@@ -14,14 +14,14 @@ main.go             laravel.Run; `serve-migrated` = back up if a migration is pe
 bootstrap/          app wiring: env defaults, sessions, auth provider, middleware, routes
 routes/             web.go: Inertia pages and the /v1 JSON API; agents.go: /v1/notes and /mcp (bare, bearer only)
 handlers/<resource> one package per resource; handlers/api holds every /v1 handler, handlers/pages shared props and helpers
-middleware/         /v1 auth (bearer wins over cookie), CSRF unless bearer, admin, agent token
+middleware/         /v1 auth (bearer wins over cookie), CSRF unless bearer, admin, agent token, Labs switches
 models/             User model and the session auth provider
 actions/            note intake shared by /v1/notes and MCP
 commands/           artisan-style commands: reset-password, import-ynab, backup
 services/           classifier (Jev) and YNAB client built from env
 database/migrations Laravel migrations (append only); the first adopts the legacy schema
 internal/auth       users, approval, sessions, agent tokens
-internal/ledger     budgets, sharing, accounts, categories, assign/cover, transactions, drafts, plan math
+internal/ledger     budgets, sharing, accounts, categories, assign/cover, transactions, drafts, plan math, year plan (Labs)
 internal/money      currencies and minor-unit amounts
 internal/notes      amount + currency parser for notes
 internal/jev        TypeSafe classifier client (+ Fake for tests)
@@ -60,6 +60,7 @@ These come from the product spec. Breaking one is a bug even if tests pass.
 - **View access never writes.** A new write route goes behind `EditBudget` (web) or `APIEditBudget` (`/v1`), and into the route list of `TestAViewerReadsEverythingAndWritesNothing` (`docs/adr/0011-sharing-budgets.md`).
 - **Nothing posts without a user confirm.** Notes create drafts. Jev only suggests and never writes the ledger. MCP tools never write it either; only a `full` token can, through `/v1`, and its agent must ask the user first.
 - **The notes door needs an agent token.** `POST /v1/notes` and `/mcp` accept only a bearer token, never the session cookie. Other `/v1` routes accept either; a request with a bearer token is that token's user or a 401, never the cookie's. A `notes` token gets a 403 on the ledger routes, and every token gets one on tokens, users, and password. Cookie writes need the XSRF token.
+- **Labs experiments never change the ledger.** Each one is off by default behind the user's own switch, and its routes answer 404 while it is off (`docs/adr/0013-labs.md`).
 - Months are `YYYY-MM` in `America/La_Paz`.
 - Migrations in `database/migrations` are append-only. Never edit a shipped one.
 - **No code comments** (`docs/adr/0001-no-code-comments.md`). Say what code does with names and tests, record why in `docs/adr/`, and file an issue instead of explaining a shortcut. `npm run lint:comments` fails on new comments.

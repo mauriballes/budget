@@ -22,6 +22,7 @@ import (
 	"app/handlers/drafts"
 	"app/handlers/invitations"
 	"app/handlers/join"
+	"app/handlers/labs"
 	"app/handlers/members"
 	"app/handlers/passwords"
 	"app/handlers/plan"
@@ -34,6 +35,9 @@ import (
 	"app/handlers/transactions"
 	"app/handlers/transfers"
 	"app/handlers/users"
+	"app/handlers/yearplanincomes"
+	"app/handlers/yearplanitems"
+	"app/handlers/yearplans"
 	authstore "app/internal/auth"
 	"app/middleware"
 )
@@ -106,6 +110,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/logout", sessions.Destroy)
 
 		route.Put("/settings/password", passwords.Update)
+		route.Put("/settings/labs", labs.Update)
 		route.Post("/budgets", budgets.Store)
 		route.Patch("/budgets/{id}", budgets.Update)
 		route.Delete("/budgets/{id}", budgets.Destroy)
@@ -146,6 +151,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/categories", categories.Store)
 			route.Patch("/categories/{id}", categories.Update)
 			route.Post("/tokens", tokens.Store)
+		})
+
+		route.Middleware(middleware.YearPlanLab{}, middleware.WriteToShownBudget{}, middleware.EditBudget{}).Group(func(route *routing.Router) {
+			route.Get("/year-plan", yearplans.Show)
+			route.Post("/year-plans", yearplans.Store)
+			route.Patch("/year-plans/{id}", yearplans.Update)
+			route.Delete("/year-plans/{id}", yearplans.Destroy)
+			route.Put("/year-plans/{id}/income", yearplanincomes.Update)
+			route.Post("/year-plans/{id}/items", yearplanitems.Store)
+			route.Patch("/year-plan-items/{id}", yearplanitems.Update)
+			route.Delete("/year-plan-items/{id}", yearplanitems.Destroy)
 		})
 
 		route.Middleware(users.AdminOnly{}).Group(func(route *routing.Router) {

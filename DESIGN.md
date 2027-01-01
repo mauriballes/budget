@@ -95,13 +95,13 @@ The symbol is a stack of white envelopes with an emerald coin, on an emerald rou
 
 ## Icons
 
-Use Lucide, outlined, in the surrounding text color: `size-4` in the sidebar and buttons, `size-5` in the tab bar. Plan is `piggy-bank`, Inbox is `inbox`, Accounts is `landmark`, Settings is `settings`, and Users is `shield-check`, in every menu.
+Use Lucide, outlined, in the surrounding text color: `size-4` in the sidebar and buttons, `size-5` in the tab bar. Plan is `piggy-bank`, Inbox is `inbox`, Accounts is `landmark`, Year plan is `calendar-range`, Settings is `settings`, and Users is `shield-check`, in every menu.
 
 ## Words and formats
 
 - The interface is in English, in short, plain sentences. Buttons name the action: "Sign in", "Move money".
 - Money reads `1,234.50 BOB`, through `formatMoney`. Drop the currency only where a heading or row already shows it.
-- Dates read "Dec 30, 2026", through `fullDayLabel`. Months read "December 2026", through `monthLabel`.
+- Dates read "Dec 30, 2026", through `fullDayLabel`. Months read "December 2026", through `monthLabel`, or "Dec 2026", through `shortMonthLabel`, where twelve of them share a screen.
 
 ## Dark mode
 

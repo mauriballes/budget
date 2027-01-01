@@ -79,6 +79,7 @@ func EraseExpiredBudgets(ctx context.Context) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		for _, table := range []string{
 			"agent_tokens", "budget_invitations", "budget_members",
+			"year_plan_items", "year_plan_incomes", "year_plans",
 			"drafts", "assignments", "transactions", "categories", "category_groups", "accounts",
 		} {
 			if _, err := db.From(ctx).ExecContext(ctx,

@@ -161,6 +161,19 @@ func TestOnlyTheOwnerDeletesRestoresAndLosesABudgetAfterThirtyDays(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err := ledger.CreateYearPlan(ctx, budget, "BOB", 1000, 0); err != nil {
+			t.Fatal(err)
+		}
+		year, err := ledger.GetYearPlan(ctx, budget, "BOB")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ledger.UpdateYearPlanIncome(ctx, budget, year.ID, 1000, map[string]*int64{year.StartMonth: &amount}); err != nil {
+			t.Fatal(err)
+		}
+		if err := ledger.AddYearItem(ctx, budget, year.ID, ledger.YearItemEdit{CategoryID: &food.ID, Kind: ledger.YearItemMonthly, Amount: 100}); err != nil {
+			t.Fatal(err)
+		}
 		return token
 	}
 	homeToken, shopToken := fill(home), fill(shop)
@@ -171,7 +184,8 @@ func TestOnlyTheOwnerDeletesRestoresAndLosesABudgetAfterThirtyDays(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	tables := []string{"accounts", "category_groups", "categories", "transactions", "assignments", "drafts", "agent_tokens", "budget_members", "budget_invitations"}
+	tables := []string{"accounts", "category_groups", "categories", "transactions", "assignments", "drafts", "agent_tokens", "budget_members", "budget_invitations",
+		"year_plans", "year_plan_incomes", "year_plan_items"}
 	rows := func(budget int64) map[string]int {
 		t.Helper()
 		counts := map[string]int{}

@@ -12,29 +12,34 @@
 
 	let { menu }: { menu?: Snippet } = $props();
 
+	const yearPlan = $derived(shared.path === '/year-plan');
 	const move = (delta: number) =>
 		router.get(shared.path, { month: shiftMonth(shared.month, delta) }, { preserveState: true, preserveScroll: true });
 </script>
 
 <header class="bg-background flex flex-wrap items-center gap-3 border-b px-4 py-3">
 	{@render menu?.()}
-	<div class="flex items-center gap-1">
-		<Button variant="ghost" size="icon" aria-label="Previous month" onclick={() => move(-1)}>
-			<ChevronLeft />
-		</Button>
-		<div class="min-w-36 text-center">
-			<h1 class="font-semibold">{monthLabel(shared.month)}</h1>
-			{#if shared.budgets.length > 1}
-				<p class="text-muted-foreground max-w-36 truncate text-xs md:hidden">{shared.budget?.name}</p>
-			{/if}
+	{#if yearPlan}
+		<h1 class="flex h-9 items-center font-semibold">Year plan</h1>
+	{:else}
+		<div class="flex items-center gap-1">
+			<Button variant="ghost" size="icon" aria-label="Previous month" onclick={() => move(-1)}>
+				<ChevronLeft />
+			</Button>
+			<div class="min-w-36 text-center">
+				<h1 class="font-semibold">{monthLabel(shared.month)}</h1>
+				{#if shared.budgets.length > 1}
+					<p class="text-muted-foreground max-w-36 truncate text-xs md:hidden">{shared.budget?.name}</p>
+				{/if}
+			</div>
+			<Button variant="ghost" size="icon" aria-label="Next month" onclick={() => move(1)}>
+				<ChevronRight />
+			</Button>
 		</div>
-		<Button variant="ghost" size="icon" aria-label="Next month" onclick={() => move(1)}>
-			<ChevronRight />
-		</Button>
-	</div>
+	{/if}
 	<div class="ml-auto flex gap-2">
 		{#if !shared.canEdit}<Badge variant="outline" class="self-center">View only</Badge>{/if}
-		{#each CURRENCIES as cur (cur)}
+		{#each yearPlan ? [] : CURRENCIES as cur (cur)}
 			{@const amount = shared.readyToAssign(cur)}
 			<div
 				role="status"

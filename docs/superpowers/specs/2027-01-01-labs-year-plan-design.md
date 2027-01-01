@@ -1,6 +1,6 @@
 # Labs and the year plan
 
-Status: draft, waiting for Mauricio's approval.
+Status: approved by Mauricio on 2027-01-01.
 
 ## Why
 
@@ -63,7 +63,7 @@ When the running total goes below zero, the page names the first month it happen
 - Without a plan, the tab explains what it does and offers "Create plan", with optional fields for monthly income and starting money. Without income, a new plan would open with every month in red. Someone who can only view the budget sees that there is no plan yet.
 - An editor can change the start month, starting money, and income, and can add, edit, and delete items. Each save shows the new totals.
 - "Delete plan" asks for confirmation and removes that currency's plan. Creating it again makes a fresh copy of the budget.
-- On phones, income and the items come first, as a list with their amounts and months, because that is where the plan is edited. The 12 months follow as a vertical list with income, planned, left, and running total.
+- On phones and narrow tablets, income and the items come first, as a list with their amounts and months, because that is where the plan is edited. The 12 months follow as a vertical list with income, planned, left, and running total.
 - The header's month arrows and Ready to Assign are hidden here, because neither affects this page.
 
 ## Rules

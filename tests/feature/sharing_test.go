@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -41,10 +42,19 @@ func TestAViewerReadsEverythingAndWritesNothing(t *testing.T) {
 	spend, _ := ledger.AddTransaction(ctx, home, ledger.Transaction{AccountID: wallet.ID, CategoryID: &food.ID, Amount: -100, Date: "2026-11-02"})
 	amount, currency := int64(100), "BOB"
 	draft, _ := ledger.InsertDraft(ctx, home, "pan 1 bs", &amount, &currency, nil, nil, nil)
+	if err := ledger.CreateYearPlan(ctx, home, "BOB", 1000, 0); err != nil {
+		t.Fatal(err)
+	}
+	year, _ := ledger.GetYearPlan(ctx, home, "BOB")
+	if err := ledger.AddYearItem(ctx, home, year.ID, ledger.YearItemEdit{Name: "Trip", Kind: ledger.YearItemMonthly, Amount: 100}); err != nil {
+		t.Fatal(err)
+	}
+	year, _ = ledger.GetYearPlan(ctx, home, "BOB")
+	bob.LabsYearPlan = true
 	share(t, ctx, alice, bob, home, ledger.AccessView)
 
 	viewer := client.ActingAs(bob).WithSession(map[string]any{"budget_id": home})
-	for _, path := range []string{"/", "/inbox", fmt.Sprintf("/inbox/%d", draft.ID), "/accounts", fmt.Sprintf("/accounts/%d", wallet.ID), "/settings"} {
+	for _, path := range []string{"/", "/inbox", fmt.Sprintf("/inbox/%d", draft.ID), "/accounts", fmt.Sprintf("/accounts/%d", wallet.ID), "/settings", "/year-plan"} {
 		viewer.Get(path).AssertOK().AssertProp("budget.id", home).AssertProp("budget.access", "view")
 	}
 	viewer.Get("/settings").AssertPropMissing("members").AssertPropMissing("invitations")
@@ -57,7 +67,9 @@ func TestAViewerReadsEverythingAndWritesNothing(t *testing.T) {
 		accounts, _ := ledger.ListAccounts(ctx, home)
 		drafts, _ := ledger.ListDrafts(ctx, home)
 		tokens, _ := auth.ListTokens(ctx, bob.ID)
-		return fmt.Sprintf("%+v %+v %d %d", plan, accounts, len(drafts), len(tokens))
+		year, _ := ledger.GetYearPlan(ctx, home, "BOB")
+		yearJSON, _ := json.Marshal(year)
+		return fmt.Sprintf("%+v %+v %s %d %d", plan, accounts, yearJSON, len(drafts), len(tokens))
 	}
 	before := snapshot()
 	body := url.Values{
@@ -71,6 +83,9 @@ func TestAViewerReadsEverythingAndWritesNothing(t *testing.T) {
 		"POST /transactions", fmt.Sprintf("PATCH /transactions/%d", spend.ID), fmt.Sprintf("DELETE /transactions/%d", spend.ID), "POST /transfers",
 		"POST /category-groups", fmt.Sprintf("PATCH /category-groups/%d", group.ID), "POST /categories", fmt.Sprintf("PATCH /categories/%d", food.ID),
 		"POST /tokens",
+		"POST /year-plans", fmt.Sprintf("PATCH /year-plans/%d", year.ID), fmt.Sprintf("DELETE /year-plans/%d", year.ID),
+		fmt.Sprintf("PUT /year-plans/%d/income", year.ID), fmt.Sprintf("POST /year-plans/%d/items", year.ID),
+		fmt.Sprintf("PATCH /year-plan-items/%d", year.Items[0].ID), fmt.Sprintf("DELETE /year-plan-items/%d", year.Items[0].ID),
 	} {
 		method, path, _ := strings.Cut(route, " ")
 		from := viewer.From("/")
@@ -79,6 +94,8 @@ func TestAViewerReadsEverythingAndWritesNothing(t *testing.T) {
 			from.Post(path, body).AssertInvalidMessage("budget", "you can only view this budget")
 		case "PATCH":
 			from.Patch(path, body).AssertInvalidMessage("budget", "you can only view this budget")
+		case "PUT":
+			from.Put(path, body).AssertInvalidMessage("budget", "you can only view this budget")
 		case "DELETE":
 			from.Delete(path).AssertInvalidMessage("budget", "you can only view this budget")
 		}

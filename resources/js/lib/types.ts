@@ -8,6 +8,7 @@ export type User = {
 	id: number;
 	email: string;
 	is_admin: boolean;
+	labs: { year_plan: boolean };
 };
 
 export type Budget = { id: number; name: string; access: 'owner' | 'edit' | 'view'; owner_email: string };
@@ -25,7 +26,7 @@ export type Invitation = {
 	expires_at: string;
 };
 
-export type ManagedUser = User & { status: 'pending' | 'active' | 'rejected' };
+export type ManagedUser = Omit<User, 'labs'> & { status: 'pending' | 'active' | 'rejected' };
 
 export type Account = {
 	id: number;
@@ -100,6 +101,39 @@ export type ConfirmResult = {
 	category_name: string;
 	account_name: string;
 };
+
+export type YearMonth = {
+	month: string;
+	income: number;
+	own_income: number | null;
+	planned: number;
+	left: number;
+	running_total: number;
+};
+
+export type YearItem = {
+	id: number;
+	category_id: number | null;
+	name: string;
+	kind: 'monthly' | 'total';
+	amount: number;
+	start_month: string;
+	end_month: string;
+	months: (number | null)[];
+};
+
+export type YearPlan = {
+	id: number;
+	currency: Currency;
+	start_month: string;
+	starting_money: number;
+	monthly_income: number;
+	months: YearMonth[];
+	items: YearItem[];
+	outside: YearItem[];
+};
+
+export type YearPlanCategory = { id: number; name: string; hidden: boolean };
 
 export type Token = {
 	id: number;

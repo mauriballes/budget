@@ -4,6 +4,7 @@
 	import CategoryList from '#components/settings/category-list.svelte';
 	import DeletedBudgets from '#components/settings/deleted-budgets.svelte';
 	import DeleteBudgetForm from '#components/settings/delete-budget-form.svelte';
+	import Labs from '#components/settings/labs.svelte';
 	import PasswordForm from '#components/settings/password-form.svelte';
 	import SharedWithYou from '#components/settings/shared-with-you.svelte';
 	import Sharing from '#components/settings/sharing.svelte';
@@ -52,6 +53,14 @@
 			<Card.Content>{#key shared.budget?.id}<Sharing {members} {invitations} />{/key}</Card.Content>
 		</Card.Root>
 	{/if}
+
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>Labs</Card.Title>
+			<Card.Description>Experiments that may change or go away. Your choice applies only to you, in every budget you open.</Card.Description>
+		</Card.Header>
+		<Card.Content><Labs /></Card.Content>
+	</Card.Root>
 
 	{#if shared.canEdit}
 		<Card.Root>
