@@ -73,14 +73,18 @@ The symbol is a stack of white envelopes with an emerald coin, on an emerald rou
 
 | Version | Where it is |
 |---|---|
-| Symbol beside the wordmark (primary) | `resources/js/components/brand-logo.svelte` |
+| Symbol beside the wordmark (primary) | `resources/js/components/brand-logo.svelte` in the app, `docs/brand/logo.svg` everywhere else |
 | Symbol | `public/favicon.svg`, the source for every other size |
 | App icons | `public/apple-touch-icon.png`, `public/icon-192.png`, `public/icon-512.png` |
+| Stacked, for square or narrow spaces | `docs/brand/logo-stacked.svg` |
+| Inverse, white for forest and other dark backgrounds | `docs/brand/logo-inverse.svg` |
+| Monochrome, for one-color printing | `docs/brand/logo-mono.svg`, `docs/brand/logo-mono-outline.svg` |
 
 - Use `BrandLogo` in the app and set its size with a text class; the symbol scales with the text.
-- Do not recolor, stretch, or redraw the symbol.
-- The board also shows stacked, inverse (on forest), and monochrome versions. They have no files yet; take them from the board when something needs them.
-- The emerald hex is repeated outside the CSS in `favicon.svg`, `manifest.json`, and the `theme-color` tag in `resources/views/app.html`. Change them together.
+- Do not recolor, stretch, or redraw the symbol. When emerald does not fit, use the inverse or monochrome file.
+- The files in `docs/brand/` have transparent backgrounds and the wordmark as Inter Bold outlines, so they need no font. Each SVG has a PNG of the same name for places that do not accept SVG; export it again when the SVG changes. The app does not load them; copy one to `public/` when a screen needs it.
+- The inverse and monochrome files are one color with the envelopes or coin cut out, so the background shows through. Use the solid monochrome below 32 px tall, where the outline's lines get too thin.
+- The emerald hex is repeated outside the CSS in `favicon.svg`, `logo.svg`, `logo-stacked.svg`, `manifest.json`, and the `theme-color` tag in `resources/views/app.html`. Change them together.
 
 ## Shape and layout
 
